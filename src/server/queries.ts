@@ -1,0 +1,236 @@
+import 'server-only';
+import { cache } from 'react';
+import { publicClient, userClient } from '@/lib/supabase/server';
+import type { Actual, Choice, PublicMatch, Quarter } from '@/lib/match';
+
+export interface Viewer {
+  userId: string | null;
+  member: { id: string; name: string; status: 'pending' | 'active' | 'inactive' } | null;
+}
+
+export interface MemberRow {
+  id: string;
+  name: string;
+  status: 'pending' | 'active' | 'inactive';
+}
+
+/** 조회에 실패했을 때 빈 화면을 정상처럼 보여 주지 않도록 오류를 던진다. */
+function rows<T>(result: { data: unknown; error: { message: string } | null }): T[] {
+  if (result.error) throw new Error(`조회 실패: ${result.error.message}`);
+  return (result.data ?? []) as T[];
+}
+
+export const getViewer = cache(async (): Promise<Viewer> => {
+  const supabase = await userClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { userId: null, member: null };
+  const [member] = rows<MemberRow>(await supabase.from('members').select('id,name,status').eq('id', data.user.id));
+  return { userId: data.user.id, member: member ?? null };
+});
+
+interface PublicMatchRow {
+  id: string;
+  week_start: string;
+  status: PublicMatch['status'];
+  starts_at: string;
+  ends_at: string;
+  opponent_name: string | null;
+  venue_name: string | null;
+  venue_address: string | null;
+  memo: string;
+  revision: number;
+  our_score: number | null;
+  their_score: number | null;
+  headcount: number | null;
+  guest_count: number | null;
+}
+
+const toMatch = (r: PublicMatchRow): PublicMatch => ({
+  id: r.id,
+  weekStart: r.week_start,
+  status: r.status,
+  startsAt: r.starts_at,
+  endsAt: r.ends_at,
+  opponentName: r.opponent_name,
+  venueName: r.venue_name,
+  venueAddress: r.venue_address,
+  memo: r.memo,
+  revision: r.revision,
+  ourScore: r.our_score,
+  theirScore: r.their_score,
+  headcount: r.headcount,
+  guestCount: r.guest_count,
+});
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export const getMatch = cache(async (id: string): Promise<PublicMatch | null> => {
+  if (!UUID.test(id)) return null;
+  const [row] = rows<PublicMatchRow>(await publicClient().from('public_matches').select('*').eq('id', id));
+  return row ? toMatch(row) : null;
+});
+
+export async function listMatches(): Promise<PublicMatch[]> {
+  const result = await publicClient()
+    .from('public_matches')
+    .select('*')
+    .order('week_start', { ascending: false })
+    .limit(60);
+  return rows<PublicMatchRow>(result).map(toMatch);
+}
+
+export const getQuarters = cache(async (matchId: string): Promise<Quarter[]> => {
+  const result = await publicClient()
+    .from('public_quarters')
+    .select('number,our_score,their_score')
+    .eq('match_id', matchId)
+    .order('number');
+  return rows<{ number: number; our_score: number; their_score: number }>(result).map((q) => ({
+    number: q.number,
+    ourScore: q.our_score,
+    theirScore: q.their_score,
+  }));
+});
+
+export async function getLineup(matchId: string): Promise<string[]> {
+  const result = await publicClient().from('public_lineup').select('name').eq('match_id', matchId).order('name');
+  return rows<{ name: string }>(result).map((r) => r.name);
+}
+
+export async function listMembers(): Promise<MemberRow[]> {
+  const supabase = await userClient();
+  return rows<MemberRow>(await supabase.from('members').select('id,name,status').order('name'));
+}
+
+export interface Settings {
+  weekday: number;
+  start: string;
+  end: string;
+  capacity: number;
+}
+
+export async function getSettings(): Promise<Settings | null> {
+  const supabase = await userClient();
+  const [s] = rows<{ weekday: number; start_time: string; end_time: string; capacity: number }>(
+    await supabase.from('settings').select('weekday,start_time,end_time,capacity'),
+  );
+  return s ? { weekday: s.weekday, start: s.start_time.slice(0, 5), end: s.end_time.slice(0, 5), capacity: s.capacity } : null;
+}
+
+export type Assignment = 'confirmed' | 'waiting' | 'none';
+
+export interface Attendee {
+  id: string;
+  name: string;
+  choice: Choice | null;
+  assignment: Assignment;
+  actual: Actual | null;
+}
+
+export interface Guest {
+  id: string;
+  name: string;
+  assignment: 'confirmed' | 'waiting';
+  actual: Actual | null;
+}
+
+export interface LogEntry {
+  id: number;
+  at: string;
+  actor: string;
+  action: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+}
+
+export interface MemberMatch {
+  capacity: number;
+  attendees: Attendee[];
+  guests: Guest[];
+  quarters: (Quarter & { version: number })[];
+  opponents: string[];
+  venues: { name: string; address: string }[];
+  log: LogEntry[];
+}
+
+/** 회원에게만 보여 주는 정보. RLS가 회원이 아닌 요청을 막는다. */
+export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
+  const supabase = await userClient();
+  const voting = match.status === 'voting';
+  const id = match.id;
+  const [own, members, votes, rosters, parts, guests, quarters, opponents, venues, log, votelog, seats] = await Promise.all([
+    supabase.from('matches').select('capacity').eq('id', id),
+    supabase.from('members').select('id,name,status').order('name'),
+    supabase.from('votes').select('member_id,choice').eq('match_id', id),
+    supabase.from('match_rosters').select('member_id,vote,assignment').eq('match_id', id),
+    supabase.from('participations').select('member_id,actual').eq('match_id', id),
+    supabase.from('guests').select('id,name,assignment,actual').eq('match_id', id).order('added_at'),
+    supabase.from('quarters').select('number,our_score,their_score,version').eq('match_id', id).order('number'),
+    supabase.from('opponents').select('name').order('name'),
+    supabase.from('venues').select('name,address').order('name'),
+    supabase.from('change_log').select('id,created_at,actor_id,action,before,after').eq('match_id', id)
+      .order('id', { ascending: false }).limit(50),
+    supabase.from('vote_history').select('id,created_at,member_id,old_choice,new_choice').eq('match_id', id)
+      .order('id', { ascending: false }).limit(50),
+    supabase.rpc('seat_assignments', { p_match: id }),
+  ]);
+
+  const memberRows = rows<MemberRow>(members);
+  const names = new Map(memberRows.map((m) => [m.id, m.name]));
+  const voteOf = new Map(rows<{ member_id: string; choice: Choice }>(votes).map((v) => [v.member_id, v.choice]));
+  const rosterOf = new Map(
+    rows<{ member_id: string; vote: Choice | null; assignment: Assignment }>(rosters).map((r) => [r.member_id, r]),
+  );
+  const actualOf = new Map(rows<{ member_id: string; actual: Actual }>(parts).map((p) => [p.member_id, p.actual]));
+  const seatRows = rows<{ kind: string; id: string; assignment: 'confirmed' | 'waiting' }>(seats);
+  const seatOf = new Map(seatRows.map((s) => [s.id, s.assignment]));
+  const order = new Map(seatRows.map((s, i) => [s.id, i]));
+
+  const attendees = memberRows
+    .filter((m) => m.status === 'active' || rosterOf.has(m.id) || actualOf.has(m.id))
+    .map((m): Attendee => {
+      const roster = rosterOf.get(m.id);
+      return {
+        id: m.id,
+        name: m.name,
+        choice: voting ? (voteOf.get(m.id) ?? null) : (roster?.vote ?? null),
+        assignment: voting ? (seatOf.get(m.id) ?? 'none') : (roster?.assignment ?? 'none'),
+        actual: actualOf.get(m.id) ?? null,
+      };
+    });
+  // 투표 중에는 대기 순번이 보이도록 응답한 순서로 놓는다.
+  if (voting) attendees.sort((x, y) => (order.get(x.id) ?? 1e6) - (order.get(y.id) ?? 1e6));
+
+  const changes = rows<{
+    id: number; created_at: string; actor_id: string | null; action: string;
+    before: LogEntry['before']; after: LogEntry['after'];
+  }>(log).map((l): LogEntry => ({
+    id: l.id, at: l.created_at, actor: names.get(l.actor_id ?? '') ?? '알 수 없음', action: l.action, before: l.before, after: l.after,
+  }));
+  const voteChanges = rows<{ id: number; created_at: string; member_id: string; old_choice: string | null; new_choice: string }>(votelog)
+    .map((v): LogEntry => ({
+      id: -v.id, at: v.created_at, actor: names.get(v.member_id) ?? '알 수 없음', action: 'cast_vote',
+      before: { choice: v.old_choice }, after: { choice: v.new_choice },
+    }));
+
+  return {
+    capacity: rows<{ capacity: number }>(own)[0]?.capacity ?? 0,
+    attendees,
+    guests: rows<{ id: string; name: string; assignment: 'confirmed' | 'waiting' | null; actual: Actual | null }>(guests).map((g) => ({
+      id: g.id, name: g.name, actual: g.actual,
+      assignment: (voting ? seatOf.get(g.id) : g.assignment) ?? 'confirmed',
+    })),
+    quarters: rows<{ number: number; our_score: number; their_score: number; version: number }>(quarters).map((q) => ({
+      number: q.number, ourScore: q.our_score, theirScore: q.their_score, version: q.version,
+    })),
+    opponents: rows<{ name: string }>(opponents).map((o) => o.name),
+    venues: rows<{ name: string; address: string }>(venues),
+    log: [...changes, ...voteChanges].sort((x, y) => Date.parse(y.at) - Date.parse(x.at)).slice(0, 50)
+      .map((l) => withNames(l, names)),
+  };
+}
+
+function withNames(entry: LogEntry, names: Map<string, string>): LogEntry {
+  const id = entry.after?.member_id;
+  return typeof id === 'string' ? { ...entry, after: { ...entry.after, member: names.get(id) ?? '알 수 없음' } } : entry;
+}
