@@ -15,7 +15,7 @@ async function vote(match: string, member: string, choice: string, minute: numbe
   await db.rpc(member, 'cast_vote', match, choice);
   await db.admin(
     `update votes set seat_since=$3 where match_id=$1 and member_id=$2 and seat_since is not null`,
-    [match, member, `2026-11-30T02:${String(minute).padStart(2, '0')}:00Z`],
+    [match, member, `2026-11-01T02:${String(minute).padStart(2, '0')}:00Z`],
   );
 }
 const seats = async (match: string): Promise<Record<string, unknown>> => {
@@ -46,7 +46,7 @@ test('참석에서 늦참으로 바꿔도 순번을 유지한다', async () => {
   await db.rpc(a, 'cast_vote', m, 'late');
   const row = await db.one('select choice,seat_since from votes where member_id=$1', [a]);
   expect(row.choice).toBe('late');
-  expect((row.seat_since as Date).toISOString()).toBe('2026-11-30T02:01:00.000Z');
+  expect((row.seat_since as Date).toISOString()).toBe('2026-11-01T02:01:00.000Z');
 });
 
 test('불참으로 바꿨다가 돌아오면 순번을 잃는다', async () => {
@@ -62,7 +62,7 @@ test('용병은 추가된 시각에 같은 줄에 선다', async () => {
   const m = await db.match({ capacity: 2 });
   await vote(m, a, 'attend', 1);
   const guest = (await db.rpc(a, 'add_guest', m, '용병')) as string;
-  await db.admin(`update guests set added_at='2026-11-30T02:02:00Z'`);
+  await db.admin(`update guests set added_at='2026-11-01T02:02:00Z'`);
   await vote(m, b, 'attend', 3);
   expect(await seats(m)).toEqual({ [a]: 'confirmed', [guest]: 'confirmed', [b]: 'waiting' });
 });
@@ -116,8 +116,8 @@ test('가입 대기 회원은 투표할 수 없다', async () => {
 
 test('정해진 값이 아니면 투표할 수 없다', async () => {
   const m = await db.match();
-  await expect(db.rpc(a, 'cast_vote', m, 'maybe')).rejects.toThrow();
-  await expect(db.rpc(a, 'cast_vote', m, null)).rejects.toThrow();
+  await expect(db.rpc(a, 'cast_vote', m, 'maybe')).rejects.toMatchObject({ code: 'P0001' });
+  await expect(db.rpc(a, 'cast_vote', m, null)).rejects.toMatchObject({ code: 'P0001' });
 });
 
 test('경기 중에 넣은 용병은 실제 참석이다', async () => {
