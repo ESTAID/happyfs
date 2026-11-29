@@ -1,19 +1,20 @@
-/* 로고의 노랑과 검정에서 시작한다.
+/* 로고의 노랑과 검정에 회색 계열을 더한다. 연회색 바탕 위에 선 없는 흰 카드를 놓는다.
    노랑은 배경에만 쓰고 글자색으로는 검정 위에서만 쓴다(밝은 배경의 노랑 글자는 읽히지 않는다). */
 @theme {
   --color-yellow: #f3e828;
   --color-black: #070303;
 
-  --color-page: #fafaf6;
+  --color-page: #f2f4f6;
   --color-surface: #ffffff;
-  --color-soft: #f1f0e6;
-  --color-ink: #14120f;
-  --color-muted: #5f5c50;
-  --color-line: #dad8ca;
-  --color-control: #7f7c6e;
-  --color-danger: #a8201a;
+  --color-soft: #f2f4f6;
+  --color-ink: #191f28;
+  --color-muted: #5a6472;
+  --color-line: #e5e8eb;
+  --color-control: #7c8693;
+  --color-danger: #c92a2a;
 
   --font-sans: "Pretendard Variable", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 
-  --radius-control: 0.25rem;
+  --radius-card: 1.5rem;
+  --radius-control: 1rem;
 }

@@ -24,4 +24,4 @@ export async function proxy(request: NextRequest) {
 }
 
 // 정적 파일, OG 이미지, 상태 확인 요청에는 세션이 필요하지 않다.
-export const config = { matcher: ['/((?!_next/|api/|icon|apple-icon|logo|favicon|.*/og$).*)'] };
+export const config = { matcher: ['/((?!_next/|api/|icon|apple-icon|logo|favicon|manifest|.*/og$).*)'] };

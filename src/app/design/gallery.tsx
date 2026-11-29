@@ -1,18 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, Button, ButtonLink, ChoiceGroup, Field, Logo, NameList, Notice, PageTitle, ScoreDisplay, Section, Stepper } from '@/components/ui';
+import { Badge, Button, SheetTrigger, Tabs, ButtonLink, ChoiceGroup, Field, Logo, NameList, Notice, PageTitle, ScoreDisplay, Section, Stepper } from '@/components/ui';
 import { CHOICE_LABEL, type Choice, type MatchStatus } from '@/lib/match';
 
 const COLORS = [
-  ['yellow', 'bg-yellow', '주요 버튼, 선택, 머리 배경'],
-  ['black', 'bg-black', '테두리, 점수판, 노랑 위의 글자'],
+  ['yellow', 'bg-yellow', '주요 버튼, 선택'],
+  ['black', 'bg-black', '점수판, 공유, 노랑 위의 글자'],
   ['page', 'bg-page', '화면 배경'],
   ['surface', 'bg-surface', '입력, 상자'],
-  ['soft', 'bg-soft', '눌림, 비활성'],
+  ['soft', 'bg-soft', '입력 배경'],
   ['muted', 'bg-muted', '보조 글자'],
-  ['line', 'bg-line', '목록 구분선'],
-  ['control', 'bg-control', '입력 테두리'],
+  ['line', 'bg-line', '회색 버튼, 목록 구분선'],
+  ['control', 'bg-control', '줄의 화살표'],
   ['danger', 'bg-danger', '취소, 오류'],
 ] as const;
 const STATUSES: MatchStatus[] = ['voting', 'confirmed', 'playing', 'finished', 'cancelled'];
@@ -33,7 +33,7 @@ export function Gallery() {
         <ul className="grid gap-2 sm:grid-cols-2">
           {COLORS.map(([name, className, use]) => (
             <li key={name} className="flex items-center gap-3">
-              <span className={`size-11 shrink-0 border border-control ${className}`} />
+              <span className={`size-11 shrink-0 rounded-xl border border-control ${className}`} />
               <span><span className="block font-bold">{name}</span><span className="block text-sm text-muted">{use}</span></span>
             </li>
           ))}
@@ -56,7 +56,7 @@ export function Gallery() {
         <ChoiceGroup label="참석 예시" options={CHOICES} value={choice} onPick={setChoice} />
       </Section>
       <Section title="점수">
-        <div className="bg-black px-4 py-6 text-yellow">
+        <div className="rounded-card bg-black p-5 text-yellow">
           <ScoreDisplay opponent="상대팀" our={score} their={1} result={score > 1 ? '승' : score === 1 ? '무' : '패'} />
         </div>
         <div className="mt-4 max-w-40">
@@ -71,6 +71,10 @@ export function Gallery() {
           {(props) => <input {...props} defaultValue="풋살파크 2구장" />}
         </Field>
         <Notice>구장 이름을 입력해 주세요</Notice>
+      </Section>
+      <Section title="시트와 탭">
+        <SheetTrigger label="정원" title="정원 변경" value="12명">{() => <p>시트 안의 내용</p>}</SheetTrigger>
+        <Tabs label="탭 예시" tabs={[{ id: 'a', label: '점수', content: <p>점수 탭</p> }, { id: 'b', label: '인원', content: <p>인원 탭</p> }]} />
       </Section>
       <Section title="명단">
         <NameList title="확정" names={['김하나', '박세찬 (늦참)', '용병 1']} />

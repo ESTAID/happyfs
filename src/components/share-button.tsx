@@ -52,10 +52,10 @@ export function ShareButton({ message, jsKey }: { message: Message; jsKey: strin
   return (
     <div>
       {jsKey ? <Script src={SDK} strategy="afterInteractive" crossOrigin="anonymous" /> : null}
-      <Button variant="solid" block onClick={share}>
+      <Button variant="solid" size="large" block onClick={share}>
         카카오톡 공유
       </Button>
-      <p role="status" className="mt-2 text-sm">
+      <p role="status" className="mt-2 text-center">
         {notice}
       </p>
       {notice.startsWith('복사하지') ? (

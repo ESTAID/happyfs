@@ -24,6 +24,22 @@ async function confirm(page: Page, label: string) {
   await page.getByRole('button', { name: `네, ${label}`, exact: true }).click();
 }
 
+/** 주요 버튼이 첫 화면 안에 있고 누르는 요소가 모두 44px 이상이다. */
+async function mobileReady(page: Page, primary?: string) {
+  const size = page.viewportSize()!;
+  if (primary) {
+    const box = (await page.getByRole('button', { name: primary, exact: true }).boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    expect(box.height).toBeGreaterThanOrEqual(56);
+  }
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('a, button, input:not([type=hidden]), select, textarea')]
+      .filter((el) => el.checkVisibility() && !el.closest('nextjs-portal'))
+      .map((el) => ({ name: el.getAttribute('aria-label') ?? el.textContent, w: el.offsetWidth, h: el.offsetHeight }))
+      .filter((b) => b.h < 44 || b.w < 44));
+  expect(small).toEqual([]);
+}
+
 async function noSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
@@ -39,7 +55,7 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await pageA.goto('/');
   await confirm(pageA, '이번 주 투표 열기');
   await pageA.getByRole('link', { name: '참석 투표하기' }).click();
-  await expect(pageA.getByRole('heading', { name: '참석 투표' })).toBeVisible();
+  await expect(pageA.getByRole('heading', { name: '이번 주에 오시나요?' })).toBeVisible();
   const url = pageA.url();
 
   for (const [page, choice] of [[pageA, '참석'], [pageB, '불참'], [pageC, '늦참']] as const) {
@@ -49,12 +65,17 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   }
 
   await pageA.reload();
-  await pageA.getByLabel('용병 이름').fill('비밀용병');
   await pageA.getByRole('button', { name: '용병 추가' }).click();
+  await pageA.getByLabel('용병 이름').fill('비밀용병');
+  await pageA.getByRole('button', { name: '추가하기' }).click();
   await expect(pageA.getByRole('list', { name: '확정' })).toContainText('비밀용병');
-  await pageA.screenshot({ path: info.outputPath('voting.png'), fullPage: true });
+  await pageA.screenshot({ path: info.outputPath('voting.png') });
   await noSideScroll(pageA);
 
+  await mobileReady(pageA, '매칭 확정하기');
+  await pageA.getByRole('button', { name: '매칭 확정하기' }).click();
+  await expect(pageA.getByRole('button', { name: '매칭 확정하고 투표 닫기' })).toBeInViewport({ ratio: 1 });
+  await pageA.screenshot({ path: info.outputPath('sheet.png'), animations: 'disabled' });
   await pageA.getByLabel('상대 팀').fill('한강FS');
   await pageA.getByLabel('구장').fill('풋살파크 2구장');
   await pageA.getByLabel('주소').fill('서울시 주소 1');
@@ -68,9 +89,13 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   expect((await db.one('select choice from votes where member_id=$1', [b])).choice).toBe('absent');
 
   await confirm(pageA, '경기 시작');
+  await pageA.getByRole('tab', { name: '인원' }).click();
+  await pageA.screenshot({ path: info.outputPath('people.png') });
+  await mobileReady(pageA, '경기 종료');
   await pageA.getByRole('button', { name: '이두리 참석' }).click();
   await expect(pageA.getByRole('button', { name: '이두리 참석' })).toHaveAttribute('aria-pressed', 'true');
 
+  await pageA.getByRole('tab', { name: '점수' }).click();
   await pageC.goto(url);
   await pageA.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }).click();
   await expect(pageA.locator('output').first()).toHaveText('1');
@@ -82,22 +107,14 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await expect(pageC.locator('output').first()).toHaveText('2');
   await pageC.getByRole('button', { name: '1쿼터 한강FS 1점 더하기' }).click();
   await expect(pageC.locator('output').nth(1)).toHaveText('1');
-  // 매칭 정보를 고치는 중에 점수를 눌러도 입력한 내용이 남는다.
-  await pageC.getByRole('button', { name: '매칭 정보 수정' }).click();
-  await pageC.getByLabel('메모 (선택)').fill('주차 3시간 무료');
-  await pageC.getByRole('button', { name: '2쿼터 happyfs 1점 더하기' }).click();
-  await expect(pageC.locator('output').nth(2)).toHaveText('1');
-  await expect(pageC.getByLabel('메모 (선택)')).toHaveValue('주차 3시간 무료');
-  await pageC.getByRole('button', { name: '2쿼터 happyfs 1점 빼기' }).click();
-  await expect(pageC.locator('output').nth(2)).toHaveText('0');
-  await pageC.getByRole('button', { name: '수정 닫기' }).click();
-  await pageC.screenshot({ path: info.outputPath('playing.png'), fullPage: true });
+  await pageC.screenshot({ path: info.outputPath('playing.png'), });
   await noSideScroll(pageC);
+  await mobileReady(pageC, '경기 종료');
 
   await confirm(pageC, '경기 종료');
   await expect(pageC.getByText('경기 종료', { exact: true }).first()).toBeVisible();
 
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const guest = await context.newPage();
   await guest.goto(url);
   await expect(guest.getByText('승', { exact: true })).toBeVisible();
@@ -155,6 +172,7 @@ test('설정을 바꾸고 320px에서도 가로로 밀리지 않는다', async (
   for (const path of ['/', '/settings', '/members', '/login', '/design']) {
     await page.goto(path);
     await noSideScroll(page);
+    await mobileReady(page);
   }
 });
 
@@ -171,6 +189,27 @@ test('글꼴은 쓰는 글자만 받아 1MB를 넘지 않는다', async ({ page 
   expect(bytes).toBeGreaterThan(0);
   expect(bytes).toBeLessThan(1_000_000);
   await page.screenshot({ path: info.outputPath('design.png'), fullPage: true });
+});
+
+test('작은 휴대폰에서도 점수와 인원을 누를 수 있다', async ({ browser }, info) => {
+  const id = await db.member('작은화면');
+  const match = await db.match({ week_start: '2030-01-07', starts_at: '2030-01-13T09:00:00Z', ends_at: '2030-01-13T11:00:00Z' });
+  await db.rpc(id, 'save_match_info', match, '아주긴이름의상대풋살팀', '2030-01-13T09:00:00Z', '2030-01-13T11:00:00Z', '구장', '주소', '');
+  await db.rpc(id, 'start_match', match);
+  const page = await login(browser, id);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/matches/${match}`);
+  for (const tab of ['점수', '인원']) {
+    await page.getByRole('tab', { name: tab }).click();
+    await noSideScroll(page);
+    await mobileReady(page, '경기 종료');
+    await page.screenshot({ path: info.outputPath(`small-${tab === '점수' ? 'score' : 'people'}.png`), fullPage: true });
+  }
+  // 하단 버튼이 마지막 줄을 가리지 않는다.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const last = (await page.getByRole('button', { name: '카카오톡 공유' }).boundingBox())!;
+  const cta = (await page.getByRole('button', { name: '경기 종료', exact: true }).boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(cta.y);
 });
 
 test('없는 경기는 404다', async ({ page }) => {

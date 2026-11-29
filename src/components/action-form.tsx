@@ -11,13 +11,11 @@ interface Props {
   children: ReactNode;
   resetOnSuccess?: boolean;
   onSuccess?: () => void;
-  className?: string;
-  /** 한 화면에서 가장 중요한 form만 primary로 둔다. */
   variant?: 'plain' | 'primary';
 }
 
 /** form action을 쓰면 실패해도 입력값이 지워지므로 onSubmit으로 보낸다. */
-export function ActionForm({ action, submit, children, resetOnSuccess, onSuccess, className = 'space-y-4', variant = 'primary' }: Props) {
+export function ActionForm({ action, submit, children, resetOnSuccess, onSuccess, variant = 'primary' }: Props) {
   const ref = useRef<HTMLFormElement>(null);
   const { run, pending, error } = useAction();
 
@@ -31,14 +29,14 @@ export function ActionForm({ action, submit, children, resetOnSuccess, onSuccess
   }
 
   return (
-    <form ref={ref} onSubmit={onSubmit} noValidate>
-      <div className={className}>
-        {children}
-        <Button type="submit" variant={variant} busy={pending}>
+    <form ref={ref} onSubmit={onSubmit} noValidate className="space-y-4">
+      {children}
+      <Notice>{error}</Notice>
+      <div className="ui-submit">
+        <Button type="submit" variant={variant} size="large" block busy={pending}>
           {pending ? '저장하는 중' : submit}
         </Button>
       </div>
-      <Notice>{error}</Notice>
     </form>
   );
 }

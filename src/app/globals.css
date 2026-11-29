@@ -4,10 +4,15 @@
 @import "../design/components.css";
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
     background: var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    letter-spacing: -0.01em;
     word-break: keep-all;
     overflow-wrap: anywhere;
   }

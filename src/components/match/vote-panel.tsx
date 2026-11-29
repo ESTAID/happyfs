@@ -32,8 +32,8 @@ export function VotePanel({ matchId, meId, attendees, guests, capacity }: Props)
         onPick={(choice) => run(() => castVote(matchId, choice))} />
       {mine?.assignment === 'waiting' ? <p className="mt-2 text-sm">정원이 차서 대기 중이에요.</p> : null}
       <Notice>{error}</Notice>
-      <p className="mt-5 font-bold">
-        정원 {capacity}명 중 <strong className="bg-yellow px-1">{confirmed.length}명</strong>
+      <p className="mt-5 text-lg font-bold">
+        정원 {capacity}명 중 <strong className="rounded-md bg-yellow px-1.5">{confirmed.length}명</strong>
       </p>
       <NameList title="확정" names={confirmed} />
       <NameList title="대기" names={seats('waiting')} ordered />

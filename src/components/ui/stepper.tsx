@@ -15,7 +15,7 @@ export function Stepper({ label, value, min, max, onChange, disabled }: Props) {
       <Button size="step" aria-label={`${label} 1점 빼기`} disabled={disabled || value <= min} onClick={() => onChange(value - 1)}>
         −
       </Button>
-      <output className="text-3xl font-bold tabular-nums">{value}</output>
+      <output className="text-[2rem] leading-none font-bold tabular-nums">{value}</output>
       <Button size="step" variant="primary" aria-label={`${label} 1점 더하기`} disabled={disabled || value >= max} onClick={() => onChange(value + 1)}>
         +
       </Button>

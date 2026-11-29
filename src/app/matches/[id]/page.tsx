@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AttendancePanel } from '@/components/match/attendance-panel';
-import { CapacityForm, GuestPanel } from '@/components/match/guest-panel';
+import { CapacityRow, GuestPanel } from '@/components/match/guest-panel';
 import { HistoryPanel } from '@/components/match/history-panel';
-import { MatchEdit, MatchForm } from '@/components/match/match-form';
+import { MatchConfirm, MatchEdit } from '@/components/match/match-form';
 import { ResultPanel } from '@/components/match/result-panel';
 import { Scoreboard } from '@/components/match/scoreboard';
-import { StatusActions } from '@/components/match/status-actions';
+import { NextStep, StatusRows } from '@/components/match/status-actions';
 import { VotePanel } from '@/components/match/vote-panel';
 import { ShareButton } from '@/components/share-button';
-import { Badge, ButtonLink, Section } from '@/components/ui';
+import { Badge, BottomAction, ButtonLink, Section, Tabs } from '@/components/ui';
 import { kindFor, type PublicMatch } from '@/lib/match';
 import { messageFor, shareUrl } from '@/lib/messages';
 import { formatKst } from '@/lib/time';
@@ -35,53 +34,51 @@ export default async function MatchPage({ params }: Props) {
 
   return (
     <>
-      <header className="pt-8 pb-5">
+      <header className="px-1 pt-2 pb-4">
         <Badge status={match.status} />
-        <h1 className="mt-1 text-2xl font-bold">{match.opponentName ? `happyfs vs ${match.opponentName}` : '이번 주 경기'}</h1>
-        <p className="mt-2">{formatKst(match.startsAt, match.endsAt)}</p>
-        <Place match={match} />
-        {match.memo ? <p className="mt-2 whitespace-pre-line">{match.memo}</p> : null}
+        <h1 className="mt-2 text-[1.625rem] leading-snug font-bold">{match.opponentName ? `happyfs vs ${match.opponentName}` : '이번 주 경기'}</h1>
+        <p className="mt-1 text-lg">{formatKst(match.startsAt, match.endsAt)}</p>
         {match.status === 'confirmed' ? (
-          <p className="mt-2">
+          <p className="text-muted">
             참석 예정 {match.headcount}명{match.guestCount ? ` (용병 ${match.guestCount}명 포함)` : ''}
           </p>
         ) : null}
       </header>
       {started ? <ResultPanel match={match} quarters={quarters} lineup={lineup} /> : null}
+      <Place match={match} />
+      {viewer.member?.status === 'active' ? <MemberArea match={match} meId={viewer.member.id} /> : null}
       {kind ? (
-        <div className="py-5">
-          <ShareButton message={messageFor(kind, match, quarters, shareUrl(origin(), match))} jsKey={process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? ''} />
-        </div>
+        <ShareButton message={messageFor(kind, match, quarters, shareUrl(origin(), match))} jsKey={process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? ''} />
       ) : null}
-      {viewer.member?.status === 'active' ? (
-        <MemberArea match={match} meId={viewer.member.id} />
-      ) : (
-        <p className="border-t border-line py-6">
-          {viewer.userId ? (
-            <Link href="/join" className="underline">가입 상태 확인하기</Link>
-          ) : (
-            <ButtonLink href={`/login?next=/matches/${match.id}`} variant="primary" block>
-              {match.status === 'voting' ? '로그인하고 투표하기' : '회원 로그인'}
-            </ButtonLink>
-          )}
-        </p>
+      {viewer.member?.status === 'active' ? null : (
+        <BottomAction>
+          <ButtonLink href={viewer.userId ? '/join' : `/login?next=/matches/${match.id}`} variant="primary" size="large" block>
+            {viewer.userId ? '가입 상태 확인하기' : match.status === 'voting' ? '로그인하고 투표하기' : '회원 로그인'}
+          </ButtonLink>
+        </BottomAction>
       )}
     </>
   );
 }
 
 function Place({ match }: { match: PublicMatch }) {
-  if (!match.venueName) return null;
-  const query = match.venueAddress || match.venueName;
+  if (!match.venueName && !match.memo) return null;
+  const query = match.venueAddress || match.venueName || '';
   return (
-    <p>
-      {match.venueName}
-      {match.venueAddress ? <span className="block text-sm text-muted">{match.venueAddress}</span> : null}
-      <a href={`https://map.kakao.com/link/search/${encodeURIComponent(query)}`} target="_blank" rel="noreferrer"
-        className="inline-flex min-h-11 items-center underline">
-        카카오맵에서 보기
-      </a>
-    </p>
+    <Section>
+      {match.venueName ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 font-semibold">
+            {match.venueName}
+            {match.venueAddress ? <span className="block font-normal text-muted">{match.venueAddress}</span> : null}
+          </p>
+          <a href={`https://map.kakao.com/link/search/${encodeURIComponent(query)}`} target="_blank" rel="noreferrer" className="ui-button shrink-0" data-size="small">
+            지도 보기
+          </a>
+        </div>
+      ) : null}
+      {match.memo ? <p className={`whitespace-pre-line ${match.venueName ? 'mt-3' : ''}`}>{match.memo}</p> : null}
+    </Section>
   );
 }
 
@@ -92,46 +89,53 @@ async function MemberArea({ match, meId }: { match: PublicMatch; meId: string })
     <>
       {match.status === 'voting' ? (
         <>
-          <Section title="참석 투표">
+          <Section title="이번 주에 오시나요?">
             <VotePanel matchId={match.id} meId={meId} attendees={data.attendees} guests={data.guests} capacity={data.capacity} />
           </Section>
-          <Section title="용병과 정원">
+          <Section>
+            <CapacityRow matchId={match.id} capacity={data.capacity} />
             <GuestPanel matchId={match.id} guests={data.guests} />
-            <CapacityForm key={data.capacity} matchId={match.id} capacity={data.capacity} />
-          </Section>
-          <Section title="매칭 정보 입력">
-            <MatchForm match={match} opponents={data.opponents} venues={data.venues} />
           </Section>
         </>
       ) : null}
       {match.status === 'confirmed' ? (
         <Section title="참석 예정">
-          <p className="mb-4">{data.attendees.filter((a) => a.assignment === 'confirmed').map((a) => a.name).join(', ') || '없음'}</p>
-          <h3 className="mb-2 font-bold">용병</h3>
-          <GuestPanel matchId={match.id} guests={data.guests} />
+          <p>{data.attendees.filter((a) => a.assignment === 'confirmed').map((a) => a.name).join(', ') || '없음'}</p>
+          <div className="mt-2"><GuestPanel matchId={match.id} guests={data.guests} /></div>
         </Section>
       ) : null}
       {started ? (
-        <>
-          <Section title="쿼터별 점수">
-            <Scoreboard matchId={match.id} opponent={match.opponentName ?? '상대'} quarters={data.quarters} />
-          </Section>
-          <Section title="인원 조정">
-            <AttendancePanel matchId={match.id} attendees={data.attendees} guests={data.guests} canEditGuests={match.status === 'playing'} />
-          </Section>
-        </>
+        <Tabs
+          label="경기 기록"
+          tabs={[
+            {
+              id: 'score',
+              label: '점수',
+              content: <Section><Scoreboard matchId={match.id} opponent={match.opponentName ?? '상대'} quarters={data.quarters} /></Section>,
+            },
+            {
+              id: 'people',
+              label: '인원',
+              content: (
+                <Section>
+                  <AttendancePanel matchId={match.id} attendees={data.attendees} guests={data.guests} canEditGuests={match.status === 'playing'} />
+                </Section>
+              ),
+            },
+          ]}
+        />
       ) : null}
-      {match.status !== 'voting' && match.status !== 'cancelled' ? (
-        <Section title="매칭 정보">
-          <MatchEdit match={match} opponents={data.opponents} venues={data.venues} />
-        </Section>
-      ) : null}
-      <Section title="경기 진행">
-        <StatusActions matchId={match.id} status={match.status} />
-      </Section>
-      <Section title="기록">
+      <Section>
+        {match.status !== 'voting' && match.status !== 'cancelled' ? <MatchEdit match={match} opponents={data.opponents} venues={data.venues} /> : null}
+        <StatusRows matchId={match.id} status={match.status} />
         <HistoryPanel log={data.log} />
       </Section>
+      {match.status === 'voting' ? (
+        <BottomAction><MatchConfirm match={match} opponents={data.opponents} venues={data.venues} /></BottomAction>
+      ) : null}
+      {match.status === 'confirmed' || match.status === 'playing' ? (
+        <BottomAction><NextStep matchId={match.id} status={match.status} /></BottomAction>
+      ) : null}
     </>
   );
 }

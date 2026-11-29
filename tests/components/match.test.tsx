@@ -154,6 +154,7 @@ describe('변경 이력', () => {
       id: 1, at: '2026-12-06T09:10:00Z', actor: '김회원', action: 'set_quarter',
       before: { number: 1, our_score: 0, their_score: 0 }, after: { number: 1, our_score: 1, their_score: 0 },
     }]} />);
+    fireEvent.click(screen.getByRole('button', { name: /변경 이력/ }));
     expect(screen.getByText('김회원 · 1쿼터 0:0 → 1:0')).toBeInTheDocument();
   });
 });

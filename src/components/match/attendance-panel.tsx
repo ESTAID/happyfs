@@ -58,8 +58,8 @@ interface PersonProps {
 
 function Person({ name, note, actual, disabled, onPick }: PersonProps) {
   return (
-    <li className="flex items-center justify-between gap-3 border-b border-line py-2">
-      <div className="min-w-0">
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line py-3">
+      <div className="min-w-0 grow">
         <p className="break-words font-semibold">{name}</p>
         <p className="text-sm text-muted">{note}</p>
       </div>

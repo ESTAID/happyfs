@@ -18,7 +18,7 @@ export function Field({ label, hint, children }: Props) {
   const hintId = `${id}-hint`;
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-bold">
+      <label htmlFor={id} className="mb-2 block font-semibold text-muted">
         {label}
       </label>
       {children({ id, className: 'ui-input', 'aria-describedby': hint ? hintId : undefined })}

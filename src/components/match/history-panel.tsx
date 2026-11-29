@@ -1,5 +1,8 @@
+'use client';
+
 import { ACTUAL_LABEL, CHOICE_LABEL, STATUS_LABEL } from '@/lib/match';
 import { formatKst, formatStamp } from '@/lib/time';
+import { SheetTrigger } from '../ui';
 import type { LogEntry } from '@/server/queries';
 
 const LABELS: Record<string, string> = { ...STATUS_LABEL };
@@ -40,18 +43,19 @@ function describe({ action, before, after }: LogEntry): string {
 
 export function HistoryPanel({ log }: { log: LogEntry[] }) {
   return (
-    <details>
-      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">변경 이력 {log.length}건</summary>
-      <ol className="space-y-3 text-sm">
-        {log.map((entry) => (
-          <li key={entry.id}>
-            <time dateTime={entry.at} className="block text-muted">
-              {formatStamp(entry.at)}
-            </time>
-            <span className="break-words">{`${entry.actor} · ${describe(entry)}`}</span>
-          </li>
-        ))}
-      </ol>
-    </details>
+    <SheetTrigger label="변경 이력" value={`${log.length}건`}>
+      {() => (
+        <ol className="space-y-4">
+          {log.map((entry) => (
+            <li key={entry.id}>
+              <time dateTime={entry.at} className="block text-sm text-muted">
+                {formatStamp(entry.at)}
+              </time>
+              <span>{`${entry.actor} · ${describe(entry)}`}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </SheetTrigger>
   );
 }

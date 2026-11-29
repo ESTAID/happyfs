@@ -11,7 +11,7 @@ export function ResultPanel({ match, quarters, lineup }: Props) {
   const our = match.ourScore ?? 0;
   const their = match.theirScore ?? 0;
   return (
-    <div className="bg-black px-4 py-6 text-yellow">
+    <div className="mb-3 rounded-card bg-black p-5 text-yellow">
       <ScoreDisplay opponent={match.opponentName ?? '상대'} our={our} their={their}
         result={match.status === 'finished' ? outcome(our, their) : '경기 중'} />
       {quarters.length ? (

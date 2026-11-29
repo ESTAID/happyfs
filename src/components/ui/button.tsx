@@ -4,7 +4,7 @@ import type { ButtonHTMLAttributes, ComponentProps } from 'react';
 interface Look {
   /** primary: 화면에서 가장 중요한 행동 하나, solid: 공유, quiet: 목록 안의 작은 행동 */
   variant?: 'plain' | 'primary' | 'solid' | 'danger' | 'quiet' | 'kakao';
-  size?: 'normal' | 'small' | 'step';
+  size?: 'normal' | 'large' | 'small' | 'step';
   block?: boolean;
 }
 

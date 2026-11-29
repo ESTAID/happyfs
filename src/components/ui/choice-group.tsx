@@ -4,10 +4,10 @@ interface Props<T extends string> {
   value: T | null;
   onPick: (value: T) => void;
   disabled?: boolean;
-  size?: 'normal' | 'small';
+  size?: 'large' | 'small';
 }
 
-export function ChoiceGroup<T extends string>({ label, options, value, onPick, disabled, size = 'normal' }: Props<T>) {
+export function ChoiceGroup<T extends string>({ label, options, value, onPick, disabled, size = 'large' }: Props<T>) {
   return (
     <div role="group" aria-label={label} className={size === 'small' ? 'flex shrink-0 gap-1' : 'grid auto-cols-fr grid-flow-col gap-2'}>
       {options.map((option) => (

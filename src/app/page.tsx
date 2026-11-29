@@ -38,29 +38,29 @@ export default async function Home() {
     <>
       <PageTitle>{open.length ? '다가오는 경기' : 'happyfs 경기 기록'}</PageTitle>
       {open.map((m) => (
-        <article key={m.id} className="mb-4 border-2 border-black bg-surface p-4">
+        <article key={m.id} className="mb-3 rounded-card bg-surface p-5">
           <Badge status={m.status} />
-          <h2 className="mt-1 text-xl font-bold">{title(m)}</h2>
-          <p className="mt-1">{formatKst(m.startsAt, m.endsAt)}</p>
-          {m.venueName ? <p>{m.venueName}</p> : null}
-          <ButtonLink href={`/matches/${m.id}`} variant="primary" block className="mt-4">
+          <h2 className="mt-3 text-[1.375rem] leading-snug font-bold">{title(m)}</h2>
+          <p className="mt-1 text-muted">{formatKst(m.startsAt, m.endsAt)}</p>
+          {m.venueName ? <p className="text-muted">{m.venueName}</p> : null}
+          <ButtonLink href={`/matches/${m.id}`} variant="primary" size="large" block className="mt-5">
             {isMember ? TODO[m.status] : '경기 보기'}
           </ButtonLink>
         </article>
       ))}
-      {!open.length ? <p className="mb-4">예정된 경기가 없어요. 투표는 월요일 오전 11시에 열려요.</p> : null}
+      {!open.length ? <p className="mb-4 rounded-card bg-surface p-5">예정된 경기가 없어요. 투표는 월요일 오전 11시에 열려요.</p> : null}
       {isMember && !hasThisWeek ? (
         <ConfirmButton label="이번 주 투표 열기" question="이번 주 경기를 만들고 투표를 열까요?" action={ensureThisWeekMatch} />
       ) : null}
-      <h2 className="mt-10 mb-2 text-lg font-bold">지난 경기</h2>
+      <h2 className="mt-8 mb-3 px-1 text-xl font-bold">지난 경기</h2>
       {past.length ? (
-        <ul>
+        <ul className="rounded-card bg-surface px-5 py-2">
           {past.map((m) => (
-            <li key={m.id} className="border-b border-line">
-              <Link href={`/matches/${m.id}`} className="flex min-h-16 items-center justify-between gap-3 py-3">
+            <li key={m.id} className="border-b border-line last:border-0">
+              <Link href={`/matches/${m.id}`} className="flex min-h-18 items-center justify-between gap-3 py-3">
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{title(m)}</span>
-                  <span className="block text-sm text-muted">{formatKst(m.startsAt, m.endsAt)}</span>
+                  <span className="block text-muted">{formatKst(m.startsAt, m.endsAt)}</span>
                 </span>
                 <Score match={m} />
               </Link>
@@ -68,7 +68,7 @@ export default async function Home() {
           ))}
         </ul>
       ) : (
-        <p className="text-muted">아직 기록한 경기가 없어요.</p>
+        <p className="rounded-card bg-surface p-5 text-muted">아직 기록한 경기가 없어요.</p>
       )}
     </>
   );

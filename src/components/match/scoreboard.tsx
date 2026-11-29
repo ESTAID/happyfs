@@ -24,16 +24,16 @@ export function Scoreboard({ matchId, opponent, quarters }: { matchId: string; o
       <Notice>{error}</Notice>
       <ol>
         {quarters.map((q) => (
-          <li key={q.number} className="border-b border-line py-3">
-            <h3 className="mb-1 text-sm font-bold">{q.number}쿼터</h3>
-            <div className="grid grid-cols-2 gap-4">
+          <li key={q.number} className="border-b border-line py-4 first:pt-0">
+            <h3 className="mb-2 font-bold">{q.number}쿼터</h3>
+            <div className="grid grid-cols-2 gap-6">
               {side(q, 'happyfs', q.ourScore, (n) => set(q, n, q.theirScore))}
               {side(q, opponent, q.theirScore, (n) => set(q, q.ourScore, n))}
             </div>
           </li>
         ))}
       </ol>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <Button disabled={pending || quarters.length <= 1} onClick={() => last && run(() => removeLastQuarter(matchId, last.version))}>
           마지막 쿼터 빼기
         </Button>
