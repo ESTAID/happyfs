@@ -3,6 +3,7 @@
 import Script from 'next/script';
 import { useState } from 'react';
 import type { Message } from '@/lib/messages';
+import { Button } from './ui';
 
 interface KakaoSdk {
   init(key: string): void;
@@ -51,14 +52,14 @@ export function ShareButton({ message, jsKey }: { message: Message; jsKey: strin
   return (
     <div>
       {jsKey ? <Script src={SDK} strategy="afterInteractive" crossOrigin="anonymous" /> : null}
-      <button type="button" className="btn btn-kakao w-full" onClick={share}>
+      <Button variant="solid" block onClick={share}>
         카카오톡 공유
-      </button>
+      </Button>
       <p role="status" className="mt-2 text-sm">
         {notice}
       </p>
       {notice.startsWith('복사하지') ? (
-        <textarea readOnly rows={5} className="input" aria-label="공유할 글" value={`${text}\n${message.url}`} />
+        <textarea readOnly rows={5} className="ui-input" aria-label="공유할 글" value={`${text}\n${message.url}`} />
       ) : null}
     </div>
   );

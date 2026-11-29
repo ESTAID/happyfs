@@ -3,7 +3,7 @@
 import { ACTUAL_LABEL, CHOICE_LABEL, type Actual } from '@/lib/match';
 import { setActual, setGuestActual } from '@/server/actions';
 import type { Attendee, Guest } from '@/server/queries';
-import { ErrorText } from '../ui';
+import { ChoiceGroup, Notice } from '../ui';
 import { useAction } from '../use-action';
 import { GuestPanel } from './guest-panel';
 
@@ -27,7 +27,7 @@ export function AttendancePanel({ matchId, attendees, guests, canEditGuests }: P
   return (
     <>
       <p className="mb-2 text-sm text-muted">실제로 온 사람 {came}명. 여기서 바꿔도 투표 기록은 그대로 남아요.</p>
-      <ErrorText>{error}</ErrorText>
+      <Notice>{error}</Notice>
       <ul>
         {attendees.map((a) => (
           <Person key={a.id} name={a.name} note={voteText(a)} actual={a.actual} disabled={pending}
@@ -63,14 +63,14 @@ function Person({ name, note, actual, disabled, onPick }: PersonProps) {
         <p className="break-words font-semibold">{name}</p>
         <p className="text-sm text-muted">{note}</p>
       </div>
-      <div className="flex shrink-0 gap-1" role="group" aria-label={`${name} 실제 참석`}>
-        {ACTUALS.map((value) => (
-          <button key={value} type="button" className="btn btn-toggle btn-small" aria-pressed={actual === value}
-            aria-label={`${name} ${ACTUAL_LABEL[value]}`} disabled={disabled} onClick={() => onPick(value)}>
-            {ACTUAL_LABEL[value]}
-          </button>
-        ))}
-      </div>
+      <ChoiceGroup
+        size="small"
+        label={`${name} 실제 참석`}
+        options={ACTUALS.map((value) => ({ value, label: ACTUAL_LABEL[value], ariaLabel: `${name} ${ACTUAL_LABEL[value]}` }))}
+        value={actual}
+        disabled={disabled}
+        onPick={onPick}
+      />
     </li>
   );
 }

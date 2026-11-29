@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ActionResult } from '@/server/result';
-import { ErrorText } from './ui';
+import { Button, Notice } from './ui';
 import { useAction } from './use-action';
 
 interface Props {
@@ -12,37 +12,34 @@ interface Props {
   tone?: 'primary' | 'plain' | 'danger';
 }
 
-const TONE = { primary: 'btn btn-primary', plain: 'btn', danger: 'btn btn-danger' };
-
 export function ConfirmButton({ label, question, action, tone = 'plain' }: Props) {
   const [open, setOpen] = useState(false);
   const { run, pending, error } = useAction();
 
   if (!open) {
     return (
-      <button type="button" className={`${TONE[tone]} w-full`} onClick={() => setOpen(true)}>
+      <Button variant={tone} block onClick={() => setOpen(true)}>
         {label}
-      </button>
+      </Button>
     );
   }
   return (
-    <div role="group" aria-label={question} className="border border-line bg-surface p-3">
+    <div role="group" aria-label={question} className="border-2 border-black bg-surface p-3">
       <p className="mb-3 font-semibold">{question}</p>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn" disabled={pending} onClick={() => setOpen(false)}>
+        <Button disabled={pending} onClick={() => setOpen(false)}>
           아니요
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           autoFocus
-          className={tone === 'danger' ? TONE.danger : TONE.primary}
-          disabled={pending}
+          variant={tone === 'danger' ? 'danger' : 'primary'}
+          busy={pending}
           onClick={() => run(action, () => setOpen(false))}
         >
           네, {label}
-        </button>
+        </Button>
       </div>
-      <ErrorText>{error}</ErrorText>
+      <Notice>{error}</Notice>
     </div>
   );
 }

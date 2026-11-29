@@ -142,10 +142,25 @@ test('설정을 바꾸고 320px에서도 가로로 밀리지 않는다', async (
   await page.getByLabel('정원 (용병 포함)').fill('10');
   await page.getByRole('button', { name: '저장' }).click();
   await expect.poll(async () => (await db.one('select capacity from settings')).capacity).toBe(10);
-  for (const path of ['/', '/settings', '/members', '/login']) {
+  for (const path of ['/', '/settings', '/members', '/login', '/design']) {
     await page.goto(path);
     await noSideScroll(page);
   }
+});
+
+test('글꼴은 쓰는 글자만 받아 1MB를 넘지 않는다', async ({ page }, info) => {
+  let bytes = 0;
+  page.on('response', async (r) => {
+    if (r.url().endsWith('.woff2')) bytes += Number(r.headers()['content-length'] ?? (await r.body()).length);
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/design', { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.fonts.ready);
+  info.annotations.push({ type: 'font-bytes', description: String(bytes) });
+  console.log('font bytes', bytes);
+  expect(bytes).toBeGreaterThan(0);
+  expect(bytes).toBeLessThan(1_000_000);
+  await page.screenshot({ path: info.outputPath('design.png'), fullPage: true });
 });
 
 test('없는 경기는 404다', async ({ page }) => {

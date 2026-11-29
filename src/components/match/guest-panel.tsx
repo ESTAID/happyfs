@@ -3,7 +3,7 @@
 import { addGuest, removeGuest, setCapacity } from '@/server/actions';
 import type { Guest } from '@/server/queries';
 import { ActionForm } from '../action-form';
-import { ErrorText, Field } from '../ui';
+import { Button, Field, Notice } from '../ui';
 import { useAction } from '../use-action';
 
 export function GuestPanel({ matchId, guests }: { matchId: string; guests: Guest[] }) {
@@ -17,24 +17,21 @@ export function GuestPanel({ matchId, guests }: { matchId: string; guests: Guest
               {g.name}
               {g.assignment === 'waiting' ? <span className="text-muted"> (대기)</span> : null}
             </span>
-            <button
-              type="button"
-              className="btn btn-quiet"
+            <Button
+              variant="quiet"
               disabled={pending}
               aria-label={`용병 ${g.name} 빼기`}
               onClick={() => run(() => removeGuest(g.id))}
             >
               빼기
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-      <ErrorText>{error}</ErrorText>
-      <ActionForm action={addGuest.bind(null, matchId)} submit="용병 추가" resetOnSuccess className="flex items-end gap-2">
+      <Notice>{error}</Notice>
+      <ActionForm action={addGuest.bind(null, matchId)} submit="용병 추가" variant="plain" resetOnSuccess className="flex items-end gap-2">
         <div className="grow">
-          <Field label="용병 이름">
-            <input name="name" className="input" maxLength={20} autoComplete="off" />
-          </Field>
+          <Field label="용병 이름">{(props) => <input {...props} name="name" maxLength={20} autoComplete="off" />}</Field>
         </div>
       </ActionForm>
     </>
@@ -43,11 +40,9 @@ export function GuestPanel({ matchId, guests }: { matchId: string; guests: Guest
 
 export function CapacityForm({ matchId, capacity }: { matchId: string; capacity: number }) {
   return (
-    <ActionForm action={setCapacity.bind(null, matchId)} submit="정원 변경" className="mt-4 flex items-end gap-2">
+    <ActionForm action={setCapacity.bind(null, matchId)} submit="정원 변경" variant="plain" className="mt-4 flex items-end gap-2">
       <div className="grow">
-        <Field label="이번 경기 정원">
-          <input name="capacity" type="number" inputMode="numeric" min={1} max={100} defaultValue={capacity} className="input" />
-        </Field>
+        <Field label="이번 경기 정원">{(props) => <input {...props} name="capacity" type="number" inputMode="numeric" min={1} max={100} defaultValue={capacity} />}</Field>
       </div>
     </ActionForm>
   );

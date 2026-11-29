@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
+import { Logo } from '@/components/ui';
 import { signOut } from '@/server/actions';
 import { getViewer } from '@/server/queries';
 import './globals.css';
@@ -13,9 +14,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="ko">
       <body>
-        <header className="border-b border-line bg-surface">
+        <header className="border-b-2 border-black bg-yellow text-black">
           <nav aria-label="메뉴" className="mx-auto flex max-w-2xl flex-wrap items-center justify-between px-4 py-1">
-            <Link href="/" className="flex min-h-11 items-center text-lg font-bold text-brand">
+            <Link href="/" className="flex min-h-14 items-center gap-2 text-lg font-bold">
+              <Logo />
               happyfs
             </Link>
             <div className="flex text-sm">

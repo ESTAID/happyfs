@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { ActionForm } from '@/components/action-form';
 import { ConfirmButton } from '@/components/confirm-button';
-import { Field, Section } from '@/components/ui';
+import { Field, PageTitle, Section } from '@/components/ui';
 import { approveMember, renameMember, setMemberActive } from '@/server/actions';
 import { getViewer, listMembers, type MemberRow } from '@/server/queries';
 
@@ -13,7 +13,7 @@ export default async function MembersPage() {
 
   return (
     <>
-      <h1 className="pt-8 pb-4 text-2xl font-bold">회원</h1>
+      <PageTitle>회원</PageTitle>
       <Section title={`가입 대기 ${by('pending').length}명`}>
         {by('pending').map((m) => (
           <div key={m.id} className="mb-3">
@@ -30,9 +30,7 @@ export default async function MembersPage() {
             <summary className="flex min-h-11 cursor-pointer items-center font-semibold">{m.name}</summary>
             <div className="space-y-3 pb-4">
               <ActionForm action={renameMember.bind(null, m.id)} submit="이름 저장">
-                <Field label="이름">
-                  <input name="name" className="input" maxLength={20} defaultValue={m.name} autoComplete="off" />
-                </Field>
+                <Field label="이름">{(props) => <input {...props} name="name" maxLength={20} defaultValue={m.name} autoComplete="off" />}</Field>
               </ActionForm>
               <ConfirmButton label="비활성화" question={`${m.name} 님을 비활성화할까요? 과거 기록은 남아요.`} tone="danger"
                 action={setMemberActive.bind(null, m.id, false)} />

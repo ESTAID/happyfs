@@ -10,8 +10,8 @@ import { Scoreboard } from '@/components/match/scoreboard';
 import { StatusActions } from '@/components/match/status-actions';
 import { VotePanel } from '@/components/match/vote-panel';
 import { ShareButton } from '@/components/share-button';
-import { Section } from '@/components/ui';
-import { STATUS_LABEL, kindFor, type PublicMatch } from '@/lib/match';
+import { Badge, ButtonLink, Section } from '@/components/ui';
+import { kindFor, type PublicMatch } from '@/lib/match';
 import { messageFor, shareUrl } from '@/lib/messages';
 import { formatKst } from '@/lib/time';
 import { getLineup, getMatch, getMemberMatch, getQuarters, getViewer } from '@/server/queries';
@@ -36,7 +36,7 @@ export default async function MatchPage({ params }: Props) {
   return (
     <>
       <header className="pt-8 pb-5">
-        <p className="font-semibold text-brand">{STATUS_LABEL[match.status]}</p>
+        <Badge status={match.status} />
         <h1 className="mt-1 text-2xl font-bold">{match.opponentName ? `happyfs vs ${match.opponentName}` : '이번 주 경기'}</h1>
         <p className="mt-2">{formatKst(match.startsAt, match.endsAt)}</p>
         <Place match={match} />
@@ -60,9 +60,9 @@ export default async function MatchPage({ params }: Props) {
           {viewer.userId ? (
             <Link href="/join" className="underline">가입 상태 확인하기</Link>
           ) : (
-            <Link href={`/login?next=/matches/${match.id}`} className="btn btn-primary w-full">
+            <ButtonLink href={`/login?next=/matches/${match.id}`} variant="primary" block>
               {match.status === 'voting' ? '로그인하고 투표하기' : '회원 로그인'}
-            </Link>
+            </ButtonLink>
           )}
         </p>
       )}

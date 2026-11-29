@@ -3,7 +3,7 @@
 import { CHOICE_LABEL, type Choice } from '@/lib/match';
 import { castVote } from '@/server/actions';
 import type { Attendee, Guest } from '@/server/queries';
-import { ErrorText } from '../ui';
+import { ChoiceGroup, NameList, Notice } from '../ui';
 import { useAction } from '../use-action';
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
   capacity: number;
 }
 
-const CHOICES: Choice[] = ['attend', 'late', 'absent'];
+const CHOICES = (['attend', 'late', 'absent'] as Choice[]).map((value) => ({ value, label: CHOICE_LABEL[value] }));
 
 export function VotePanel({ matchId, meId, attendees, guests, capacity }: Props) {
   const { run, pending, error } = useAction();
@@ -28,46 +28,17 @@ export function VotePanel({ matchId, meId, attendees, guests, capacity }: Props)
 
   return (
     <>
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="내 참석 투표">
-        {CHOICES.map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            className="btn btn-toggle"
-            aria-pressed={mine?.choice === choice}
-            disabled={pending}
-            onClick={() => run(() => castVote(matchId, choice))}
-          >
-            {CHOICE_LABEL[choice]}
-          </button>
-        ))}
-      </div>
+      <ChoiceGroup label="내 참석 투표" options={CHOICES} value={mine?.choice ?? null} disabled={pending}
+        onPick={(choice) => run(() => castVote(matchId, choice))} />
       {mine?.assignment === 'waiting' ? <p className="mt-2 text-sm">정원이 차서 대기 중이에요.</p> : null}
-      <ErrorText>{error}</ErrorText>
-      <p className="mt-5 font-semibold">
-        정원 {capacity}명 중 <strong className="text-brand">{confirmed.length}명</strong>
+      <Notice>{error}</Notice>
+      <p className="mt-5 font-bold">
+        정원 {capacity}명 중 <strong className="bg-yellow px-1">{confirmed.length}명</strong>
       </p>
-      <Names title="확정" names={confirmed} />
-      <Names title="대기" names={seats('waiting')} ordered />
-      <Names title="불참" names={attendees.filter((a) => a.choice === 'absent').map((a) => a.name)} />
-      <Names title="무응답" names={attendees.filter((a) => !a.choice).map((a) => a.name)} />
+      <NameList title="확정" names={confirmed} />
+      <NameList title="대기" names={seats('waiting')} ordered />
+      <NameList title="불참" names={attendees.filter((a) => a.choice === 'absent').map((a) => a.name)} />
+      <NameList title="무응답" names={attendees.filter((a) => !a.choice).map((a) => a.name)} />
     </>
-  );
-}
-
-function Names({ title, names, ordered }: { title: string; names: string[]; ordered?: boolean }) {
-  return (
-    <div className="mt-3 grid grid-cols-[4rem_1fr] gap-2">
-      <span className="text-sm text-muted">
-        {title} {names.length}
-      </span>
-      <ul aria-label={title} className="flex flex-wrap gap-x-3 gap-y-1">
-        {names.length ? (
-          names.map((name, i) => <li key={`${name}-${i}`}>{ordered ? `${i + 1}. ${name}` : name}</li>)
-        ) : (
-          <li className="text-muted">없음</li>
-        )}
-      </ul>
-    </div>
   );
 }

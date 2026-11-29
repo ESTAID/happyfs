@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ConfirmButton } from '@/components/confirm-button';
-import { STATUS_LABEL, outcome, type MatchStatus, type PublicMatch } from '@/lib/match';
+import { Badge, ButtonLink, PageTitle } from '@/components/ui';
+import { outcome, type MatchStatus, type PublicMatch } from '@/lib/match';
 import { formatKst } from '@/lib/time';
 import { ensureThisWeekMatch } from '@/server/actions';
 import { getViewer, listMatches } from '@/server/queries';
@@ -35,16 +36,16 @@ export default async function Home() {
 
   return (
     <>
-      <h1 className="pt-8 pb-4 text-2xl font-bold">{open.length ? '다가오는 경기' : 'happyfs 경기 기록'}</h1>
+      <PageTitle>{open.length ? '다가오는 경기' : 'happyfs 경기 기록'}</PageTitle>
       {open.map((m) => (
-        <article key={m.id} className="mb-4 border-l-4 border-brand bg-surface p-4">
-          <p className="text-sm font-semibold text-brand">{STATUS_LABEL[m.status]}</p>
+        <article key={m.id} className="mb-4 border-2 border-black bg-surface p-4">
+          <Badge status={m.status} />
           <h2 className="mt-1 text-xl font-bold">{title(m)}</h2>
           <p className="mt-1">{formatKst(m.startsAt, m.endsAt)}</p>
           {m.venueName ? <p>{m.venueName}</p> : null}
-          <Link href={`/matches/${m.id}`} className="btn btn-primary mt-4 w-full">
+          <ButtonLink href={`/matches/${m.id}`} variant="primary" block className="mt-4">
             {isMember ? TODO[m.status] : '경기 보기'}
-          </Link>
+          </ButtonLink>
         </article>
       ))}
       {!open.length ? <p className="mb-4">예정된 경기가 없어요. 투표는 월요일 오전 11시에 열려요.</p> : null}
