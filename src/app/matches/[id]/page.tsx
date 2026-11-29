@@ -123,7 +123,7 @@ async function MemberArea({ match, meId }: { match: PublicMatch; meId: string })
       ) : null}
       {match.status !== 'voting' && match.status !== 'cancelled' ? (
         <Section title="매칭 정보">
-          <MatchEdit key={match.revision} match={match} opponents={data.opponents} venues={data.venues} />
+          <MatchEdit match={match} opponents={data.opponents} venues={data.venues} />
         </Section>
       ) : null}
       <Section title="경기 진행">

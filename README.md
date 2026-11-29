@@ -36,12 +36,12 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 
 1. [카카오 개발자 사이트](https://developers.kakao.com)에서 앱을 만든다.
 2. 카카오 로그인을 켜고 Redirect URI에 `https://<프로젝트 ref>.supabase.co/auth/v1/callback`을 등록한다.
-3. 동의항목에서 닉네임을 켠다. 이메일은 받지 않는다.
+3. 동의항목에서 닉네임을 켠다.
 4. JavaScript 키의 SDK 도메인과 카카오톡 공유에 쓸 웹 도메인에 배포 주소를 등록한다.
 5. Supabase의 Authentication → Providers → Kakao에 REST API 키와 Client Secret을 넣고 **Allow users without an email**을 켠다.
 6. Supabase의 URL Configuration에 Site URL과 `<배포 주소>/auth/callback`을 등록한다.
 
-이메일 동의 없이 로그인되는지 가장 먼저 확인한다. 동의항목 오류가 나면 카카오 앱을 개인 개발자 비즈 앱으로 전환해 본다.
+**다른 설정보다 로그인을 먼저 확인한다.** 이 저장소는 닉네임만 요청하지만 Supabase가 다른 동의항목(`account_email`, `profile_image`)을 함께 보내는지는 확인하지 못했다. KOE205 오류가 나면 카카오 로그인 화면 주소의 `scope` 값을 보고 켜지 않은 동의항목을 확인한다. `account_email`이 들어 있으면 카카오 앱을 개인 개발자 비즈 앱으로 전환해야 한다.
 
 ### 3. Vercel
 
@@ -57,6 +57,17 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 | `CRON_SECRET` | DB 멈춤 방지 요청에 쓸 긴 임의 문자열 |
 
 `vercel.json`의 cron이 하루 한 번 `/api/keepalive`를 부른다.
+
+### 배포 전 확인
+
+로컬에서는 실제 Supabase를 시험하지 못했다. 공개하기 전에 확인한다.
+
+- 카카오 로그인과 로그아웃
+- 로그인하지 않은 브라우저에서 경기와 점수가 보이고 투표 명단이 보이지 않는 것
+- anon key로 `members`, `votes` 테이블을 조회하면 거절되는 것
+- 두 기기에서 매칭 확정과 종료를 동시에 눌러도 한 번만 처리되는 것
+- `select * from cron.job;`에 월요일 예약이 있는 것
+- 카카오톡 공유와 채팅방 미리보기
 
 ### 4. 첫 회원
 
@@ -82,7 +93,13 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 SUPABASE_DB_URL='<접속 문자열>' scripts/backup.sh ~/Backups
 ```
 
-복원은 비어 있는 새 프로젝트에 `pg_restore`로 한다. 백업에는 회원 이름과 로그인 정보가 들어 있으므로 저장소에 올리지 않는다.
+**복원은 아직 시험하지 않았다.** 새 Supabase 프로젝트에는 `auth` schema가 이미 있고 월요일 예약(`cron` schema)은 백업에 들어 있지 않으므로 `pg_restore`만으로는 끝나지 않는다. 기록을 쌓기 전에 빈 프로젝트에서 다음 순서를 시험하고 맞는 명령을 여기에 적는다.
+
+1. `pnpm exec supabase db push`로 schema와 월요일 예약을 만든다.
+2. 새 프로젝트의 `settings` 기본 행을 지운 뒤 `auth.users`, `auth.identities`, `public` 순서로 데이터만 복원한다.
+3. 로그인, 지난 경기, `select * from cron.job;`을 확인한다.
+
+백업에는 회원 이름과 로그인 정보가 들어 있으므로 저장소에 올리지 않는다.
 
 ## 저장소를 공개하기 전
 

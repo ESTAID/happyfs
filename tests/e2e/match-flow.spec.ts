@@ -64,7 +64,8 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
 
   // 투표 화면을 열어 둔 회원이 뒤늦게 눌러도 바뀌지 않는다.
   await pageB.getByRole('button', { name: '참석', exact: true }).click();
-  await expect.poll(async () => (await db.one('select choice from votes where member_id=$1', [b])).choice).toBe('absent');
+  await expect(pageB.getByRole('alert').first()).toContainText('지금 경기 상태에서는 할 수 없어요');
+  expect((await db.one('select choice from votes where member_id=$1', [b])).choice).toBe('absent');
 
   await confirm(pageA, '경기 시작');
   await pageA.getByRole('button', { name: '이두리 참석' }).click();
@@ -81,6 +82,15 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await expect(pageC.locator('output').first()).toHaveText('2');
   await pageC.getByRole('button', { name: '1쿼터 한강FS 1점 더하기' }).click();
   await expect(pageC.locator('output').nth(1)).toHaveText('1');
+  // 매칭 정보를 고치는 중에 점수를 눌러도 입력한 내용이 남는다.
+  await pageC.getByRole('button', { name: '매칭 정보 수정' }).click();
+  await pageC.getByLabel('메모 (선택)').fill('주차 3시간 무료');
+  await pageC.getByRole('button', { name: '2쿼터 happyfs 1점 더하기' }).click();
+  await expect(pageC.locator('output').nth(2)).toHaveText('1');
+  await expect(pageC.getByLabel('메모 (선택)')).toHaveValue('주차 3시간 무료');
+  await pageC.getByRole('button', { name: '2쿼터 happyfs 1점 빼기' }).click();
+  await expect(pageC.locator('output').nth(2)).toHaveText('0');
+  await pageC.getByRole('button', { name: '수정 닫기' }).click();
   await pageC.screenshot({ path: info.outputPath('playing.png'), fullPage: true });
   await noSideScroll(pageC);
 

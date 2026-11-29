@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as actions from '@/server/actions';
 import { AttendancePanel } from '@/components/match/attendance-panel';
@@ -156,4 +156,15 @@ describe('변경 이력', () => {
     }]} />);
     expect(screen.getByText('김회원 · 1쿼터 0:0 → 1:0')).toBeInTheDocument();
   });
+});
+
+test('저장하는 동안 Enter를 다시 눌러도 한 번만 보낸다', async () => {
+  let done: (value: { ok: true }) => void = () => undefined;
+  vi.mocked(actions.saveMatchInfo).mockImplementationOnce(() => new Promise((resolve) => { done = resolve; }));
+  render(<MatchForm match={match} opponents={[]} venues={[]} />);
+  const form = screen.getByLabelText('상대 팀').closest('form')!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(actions.saveMatchInfo).toHaveBeenCalledTimes(1);
+  await act(async () => done({ ok: true }));
 });

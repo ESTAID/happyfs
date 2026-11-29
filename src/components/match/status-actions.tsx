@@ -25,7 +25,7 @@ export function StatusActions({ matchId, status }: { matchId: string; status: Ma
         <ConfirmButton key={`revert-${status}`} label={revert.label} question={revert.question} action={() => revertMatch(matchId, status)} />
       ) : null}
       {status === 'voting' || status === 'confirmed' || status === 'playing' ? (
-        <ConfirmButton key={`cancel-${status}`} label="경기 취소" question="이 경기를 취소할까요? 나중에 복구할 수 있어요." tone="danger" action={() => cancelMatch(matchId)} />
+        <ConfirmButton key={`cancel-${status}`} label="경기 취소" question="이 경기를 취소할까요? 나중에 복구할 수 있어요." tone="danger" action={() => cancelMatch(matchId, status)} />
       ) : null}
     </div>
   );

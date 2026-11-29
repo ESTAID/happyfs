@@ -72,7 +72,7 @@ test('투표 중에는 인원수도 공개하지 않는다', async () => {
 });
 
 test('경기 중에 취소하면 명단과 점수를 감춘다', async () => {
-  await s.rpc('cancel_match', s.match);
+  await s.rpc('cancel_match', s.match, 'playing');
   expect(await read(null, 'select * from public_lineup')).toEqual([]);
   expect(await read(null, 'select * from public_quarters')).toEqual([]);
 });
@@ -143,4 +143,10 @@ test('service_role은 최초 승인을 할 수 있다', async () => {
   await other.as(null, (q) => q('select bootstrap_member($1)', [p]), 'service_role');
   expect((await other.one('select status from members')).status).toBe('active');
   await other.close();
+});
+
+test('나중에 만든 함수도 anon이 바로 실행할 수 없다', async () => {
+  await db.admin('create function public.later_fn() returns int language sql as $$ select 1 $$');
+  const row = await db.one(`select has_function_privilege('anon','public.later_fn()','execute') ok`);
+  expect(row.ok).toBe(false);
 });

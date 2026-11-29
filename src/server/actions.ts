@@ -16,7 +16,8 @@ async function callRpc(name: string, args: Record<string, unknown> = {}): Promis
   const { error } = await supabase.rpc(name, args);
   const result = toResult(error);
   if (!result.ok && result.message === FALLBACK) console.error(`rpc ${name} failed`, error?.code);
-  revalidatePath('/', 'layout');
+  // 실패했을 때 화면을 새로 그리면 이유를 보여 줄 컴포넌트가 사라질 수 있다.
+  if (result.ok) revalidatePath('/', 'layout');
   return result;
 }
 
@@ -124,8 +125,8 @@ export async function finishMatch(match: string): Promise<ActionResult> {
   return result;
 }
 
-export async function cancelMatch(match: string) {
-  return callRpc('cancel_match', { p_match: match });
+export async function cancelMatch(match: string, expected: MatchStatus) {
+  return callRpc('cancel_match', { p_match: match, p_expected: expected });
 }
 
 export async function revertMatch(match: string, expected: MatchStatus) {

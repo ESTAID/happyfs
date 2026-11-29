@@ -48,7 +48,7 @@ test('매칭 정보를 고치면 개정번호가 오른다', async () => {
 
 test('취소한 경기의 매칭 정보는 고칠 수 없다', async () => {
   const s = await votedMatch(db, { votes });
-  await s.rpc('cancel_match', s.match);
+  await s.rpc('cancel_match', s.match, await s.status());
   await expect(s.confirm()).rejects.toMatchObject({ code: 'P0001' });
 });
 
@@ -107,7 +107,7 @@ test('투표 중인 경기는 되돌릴 수 없다', async () => {
 test('투표 중 취소한 경기를 복구한다', async () => {
   const s = await votedMatch(db, { votes });
   await db.admin(`insert into outbox(match_id,kind) values ($1,'vote_open')`, [s.match]);
-  await s.rpc('cancel_match', s.match);
+  await s.rpc('cancel_match', s.match, await s.status());
   expect(await s.status()).toBe('cancelled');
   expect(await s.outbox()).toEqual({ vote_open: 'cancelled' });
   await s.rpc('revert_match', s.match, 'cancelled');
@@ -119,7 +119,7 @@ test.each(['confirmed', 'playing'])('%s에서 취소한 경기를 복구한다',
   const s = await votedMatch(db, { votes });
   await s.confirm();
   if (status === 'playing') await s.rpc('start_match', s.match);
-  await s.rpc('cancel_match', s.match);
+  await s.rpc('cancel_match', s.match, await s.status());
   expect(await s.outbox()).toEqual({ match_confirmed: 'cancelled' });
   await s.rpc('revert_match', s.match, 'cancelled');
   expect(await s.status()).toBe(status);
@@ -129,7 +129,7 @@ test.each(['confirmed', 'playing'])('%s에서 취소한 경기를 복구한다',
 test('종료된 경기는 취소할 수 없다', async () => {
   const s = await startedMatch(db, { votes });
   await s.rpc('finish_match', s.match);
-  await expect(s.rpc('cancel_match', s.match)).rejects.toMatchObject({ code: 'P0001' });
+  await expect(s.rpc('cancel_match', s.match, await s.status())).rejects.toMatchObject({ code: 'P0001' });
 });
 
 test('이미 보낸 글은 되돌리거나 다시 확정해도 다시 보내지 않는다', async () => {
@@ -157,4 +157,20 @@ test('투표로 되돌린 뒤 다시 시작하면 새 투표로 참석 초안을
   await s.confirm();
   await s.rpc('start_match', s.match);
   expect(await s.row('participations', s.ids.b!)).toMatchObject({ actual: 'late' });
+});
+
+test('화면에서 본 상태와 다르면 경기를 취소하지 않는다', async () => {
+  const s = await startedMatch(db, { votes });
+  await expect(s.rpc('cancel_match', s.match, 'confirmed')).rejects.toMatchObject({ code: 'P0001' });
+  expect(await s.status()).toBe('playing');
+});
+
+test('투표로 되돌리면 이전 점수도 지운다', async () => {
+  const s = await startedMatch(db, { votes });
+  await s.rpc('set_quarter', s.match, 1, 5, 2, 1);
+  await s.rpc('revert_match', s.match, 'playing');
+  await s.rpc('revert_match', s.match, 'confirmed');
+  await s.confirm();
+  await s.rpc('start_match', s.match);
+  expect(await db.one('select our_score,their_score from quarters where number=1')).toEqual({ our_score: 0, their_score: 0 });
 });

@@ -69,15 +69,19 @@ begin
   perform public.log_change(p_match, 'save_match_info', v_before, public.match_info(p_match));
 
   if m.status = 'voting' then
+    -- 배정을 한 번만 계산한다. 그사이 회원이 비활성이 돼도 회원과 용병의 배정이 어긋나지 않는다.
+    with seats as materialized (
+      select * from public.seat_assignments(p_match)
+    ), guest_seats as (
+      update public.guests g set assignment = s.assignment
+      from seats s where s.kind = 'guest' and s.id = g.id
+    )
     insert into public.match_rosters(match_id, member_id, vote, assignment)
     select p_match, mb.id, v.choice, coalesce(s.assignment, 'none')
     from public.members mb
     left join public.votes v on v.match_id = p_match and v.member_id = mb.id
-    left join public.seat_assignments(p_match) s on s.kind = 'member' and s.id = mb.id
+    left join seats s on s.kind = 'member' and s.id = mb.id
     where mb.status = 'active';
-    update public.guests g set assignment = s.assignment
-    from public.seat_assignments(p_match) s
-    where s.kind = 'guest' and s.id = g.id;
     perform public.change_status(p_match, 'confirm_match', 'voting', 'confirmed');
     perform public.queue_message(p_match, 'match_confirmed');
   end if;
@@ -117,12 +121,15 @@ begin
   perform public.queue_message(p_match, 'match_result');
 end $$;
 
-create function public.cancel_match(p_match uuid) returns void
+create function public.cancel_match(p_match uuid, p_expected text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare m public.matches;
 begin
   perform public.assert_member();
   m := public.lock_match(p_match, array['voting', 'confirmed', 'playing']);
+  if m.status is distinct from p_expected then
+    perform public.fail('다른 회원이 먼저 상태를 바꿨어요. 화면을 새로고침해 주세요');
+  end if;
   update public.matches set cancelled_from = m.status where id = p_match;
   perform public.change_status(p_match, 'cancel_match', m.status, 'cancelled');
   update public.outbox set status = 'cancelled' where match_id = p_match and status = 'pending';
@@ -146,9 +153,10 @@ begin
     else m.cancelled_from
   end;
   if m.status = 'confirmed' then
-    -- 투표를 다시 받으므로 이전 투표로 만든 실제 참석 초안도 다시 만들게 한다.
+    -- 투표를 다시 받으므로 이전 투표로 만든 실제 참석과 점수도 다시 만들게 한다. 값은 change_log에 남아 있다.
     delete from public.match_rosters where match_id = p_match;
     delete from public.participations where match_id = p_match;
+    delete from public.quarters where match_id = p_match;
     update public.guests set assignment = null, actual = null where match_id = p_match;
     perform public.unqueue_message(p_match, 'match_confirmed');
   elsif m.status = 'finished' then

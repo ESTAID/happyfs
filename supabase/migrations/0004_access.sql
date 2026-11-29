@@ -3,7 +3,9 @@ revoke all on all tables in schema public from public, anon, authenticated;
 revoke all on all sequences in schema public from public, anon, authenticated;
 revoke all on all functions in schema public from public, anon, authenticated;
 alter default privileges in schema public revoke all on tables from anon, authenticated;
-alter default privileges in schema public revoke all on functions from public, anon, authenticated;
+alter default privileges in schema public revoke all on functions from anon, authenticated;
+-- PUBLIC의 기본 실행 권한은 schema를 지정하면 회수되지 않는다.
+alter default privileges revoke execute on functions from public;
 
 do $$
 declare t text;
@@ -40,7 +42,7 @@ grant execute on function
   public.save_match_info(uuid, text, timestamptz, timestamptz, text, text, text),
   public.start_match(uuid),
   public.finish_match(uuid),
-  public.cancel_match(uuid),
+  public.cancel_match(uuid, text),
   public.revert_match(uuid, text),
   public.set_actual(uuid, uuid, text),
   public.set_guest_actual(uuid, text),
