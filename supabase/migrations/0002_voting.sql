@@ -113,14 +113,14 @@ begin
     jsonb_build_object('id', p_id, 'status', v_status), jsonb_build_object('id', p_id, 'active', p_active));
 end $$;
 
-create function public.update_settings(p_weekday int, p_start time, p_end time, p_capacity int) returns void
+create function public.update_settings(p_weekday int, p_start time, p_capacity int) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_before jsonb;
 begin
   perform public.assert_member();
   select to_jsonb(s) into v_before from public.settings s where id = 1 for update;
   update public.settings
-  set weekday = p_weekday, start_time = p_start, end_time = p_end, capacity = p_capacity where id = 1;
+  set weekday = p_weekday, start_time = p_start, capacity = p_capacity where id = 1;
   perform public.log_change(null, 'update_settings', v_before,
     (select to_jsonb(s) from public.settings s where id = 1));
 end $$;
@@ -130,19 +130,16 @@ language plpgsql security definer set search_path = '' as $$
 declare
   s public.settings;
   v_id uuid;
-  v_day date;
-  v_end_day date;
+  v_start timestamptz;
 begin
   if extract(isodow from p_week) <> 1 then
     perform public.fail('주의 시작은 월요일이어야 해요');
   end if;
   select * into s from public.settings where id = 1;
   -- weekday는 일요일이 0이다. 월요일부터 세면 일요일이 6번째 뒤다.
-  v_day := p_week + ((s.weekday + 6) % 7);
-  v_end_day := case when s.end_time <= s.start_time then v_day + 1 else v_day end;
+  v_start := (p_week + ((s.weekday + 6) % 7) + s.start_time) at time zone 'Asia/Seoul';
   insert into public.matches(week_start, starts_at, ends_at, capacity)
-  values (p_week, (v_day + s.start_time) at time zone 'Asia/Seoul',
-    (v_end_day + s.end_time) at time zone 'Asia/Seoul', s.capacity)
+  values (p_week, v_start, v_start + interval '2 hours', s.capacity)
   on conflict (week_start) do nothing
   returning id into v_id;
   if v_id is null then

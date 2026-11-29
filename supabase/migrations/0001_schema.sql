@@ -8,8 +8,7 @@ create table public.members (
 create table public.settings (
   id int primary key default 1 check (id = 1),
   weekday int not null default 0 check (weekday between 0 and 6),
-  start_time time not null default '18:00',
-  end_time time not null default '20:00',
+  start_time time not null default '20:00',
   capacity int not null default 12 check (capacity >= 1)
 );
 insert into public.settings default values;
@@ -23,6 +22,8 @@ create table public.venues (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(btrim(name)) between 1 and 60),
   address text not null check (char_length(address) <= 200),
+  -- 카카오 장소 ID. 검색 결과 중 저장하는 값은 이것뿐이다.
+  place_id text check (place_id ~ '^[0-9]{1,20}$'),
   unique (name, address)
 );
 
@@ -40,7 +41,8 @@ create table public.matches (
   capacity int not null check (capacity >= 1),
   revision int not null default 1,
   created_at timestamptz not null default now(),
-  check (ends_at > starts_at)
+  -- 경기는 항상 2시간이다.
+  check (ends_at - starts_at = interval '2 hours')
 );
 
 create table public.votes (

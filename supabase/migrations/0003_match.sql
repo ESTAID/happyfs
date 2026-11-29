@@ -27,7 +27,7 @@ $$;
 create function public.match_info(p_match uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('opponent', o.name, 'starts_at', m.starts_at, 'ends_at', m.ends_at,
-    'venue', v.name, 'address', v.address, 'memo', m.memo)
+    'venue', v.name, 'address', v.address, 'place_id', v.place_id, 'memo', m.memo)
   from public.matches m
   left join public.opponents o on o.id = m.opponent_id
   left join public.venues v on v.id = m.venue_id
@@ -35,8 +35,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 create function public.save_match_info(
-  p_match uuid, p_opponent text, p_starts timestamptz, p_ends timestamptz,
-  p_venue text, p_address text, p_memo text
+  p_match uuid, p_opponent text, p_starts timestamptz,
+  p_venue text, p_address text, p_memo text, p_place_id text
 ) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -50,20 +50,21 @@ begin
   if coalesce(btrim(p_opponent), '') = '' or coalesce(btrim(p_venue), '') = '' then
     perform public.fail('상대 팀과 구장 이름을 입력해 주세요');
   end if;
-  if p_starts is null or p_ends is null or p_ends <= p_starts then
-    perform public.fail('경기 시작과 종료 시각을 확인해 주세요');
+  if p_starts is null then
+    perform public.fail('경기 시작 시각을 확인해 주세요');
   end if;
   v_before := public.match_info(p_match);
 
   insert into public.opponents(name) values (btrim(p_opponent)) on conflict (name) do nothing;
   select id into v_opponent from public.opponents where name = btrim(p_opponent);
-  insert into public.venues(name, address) values (btrim(p_venue), btrim(coalesce(p_address, '')))
-  on conflict (name, address) do nothing;
+  insert into public.venues(name, address, place_id)
+  values (btrim(p_venue), btrim(coalesce(p_address, '')), p_place_id)
+  on conflict (name, address) do update set place_id = excluded.place_id;
   select id into v_venue from public.venues
   where name = btrim(p_venue) and address = btrim(coalesce(p_address, ''));
 
   update public.matches
-  set opponent_id = v_opponent, venue_id = v_venue, starts_at = p_starts, ends_at = p_ends,
+  set opponent_id = v_opponent, venue_id = v_venue, starts_at = p_starts, ends_at = p_starts + interval '2 hours',
     memo = btrim(coalesce(p_memo, '')), revision = revision + 1
   where id = p_match;
   perform public.log_change(p_match, 'save_match_info', v_before, public.match_info(p_match));

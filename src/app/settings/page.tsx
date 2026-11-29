@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { ActionForm } from '@/components/action-form';
+import { StartTimeField } from '@/components/start-time-field';
 import { Button, Field, PageTitle, Section } from '@/components/ui';
 import { signOut, updateSettings } from '@/server/actions';
 import { getSettings, getViewer } from '@/server/queries';
@@ -23,10 +24,7 @@ export default async function SettingsPage() {
               <option key={day} value={i}>{day}</option>
             ))}
           </select>}</Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="시작">{(props) => <input {...props} name="start" type="time" defaultValue={settings.start} />}</Field>
-          <Field label="종료">{(props) => <input {...props} name="end" type="time" defaultValue={settings.end} />}</Field>
-        </div>
+        <StartTimeField initial={settings.start} />
         <Field label="정원 (용병 포함)">{(props) => <input {...props} name="capacity" type="number" inputMode="numeric" min={1} max={100} defaultValue={settings.capacity} />}</Field>
       </ActionForm>
       </Section>

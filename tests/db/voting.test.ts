@@ -144,16 +144,16 @@ test('주간 경기를 두 번 만들어도 하나다', async () => {
 test('주간 경기는 설정한 요일과 시각을 KST로 해석한다', async () => {
   await db.admin(`select create_week_match('2026-11-30')`);
   const row = await db.one('select starts_at,ends_at,capacity from matches');
-  expect((row.starts_at as Date).toISOString()).toBe('2026-12-06T09:00:00.000Z');
-  expect((row.ends_at as Date).toISOString()).toBe('2026-12-06T11:00:00.000Z');
+  expect((row.starts_at as Date).toISOString()).toBe('2026-12-06T11:00:00.000Z');
+  expect((row.ends_at as Date).toISOString()).toBe('2026-12-06T13:00:00.000Z');
   expect(row.capacity).toBe(12);
 });
 
-test('기본 종료 시각이 시작보다 빠르면 다음 날이다', async () => {
-  await db.rpc(a, 'update_settings', 1, '22:00', '00:30', 12);
+test('22:30에 시작하면 다음 날 00:30에 끝난다', async () => {
+  await db.rpc(a, 'update_settings', 1, '22:30', 12);
   await db.admin(`select create_week_match('2026-11-30')`);
   const row = await db.one('select starts_at,ends_at from matches');
-  expect((row.starts_at as Date).toISOString()).toBe('2026-11-30T13:00:00.000Z');
+  expect((row.starts_at as Date).toISOString()).toBe('2026-11-30T13:30:00.000Z');
   expect((row.ends_at as Date).toISOString()).toBe('2026-11-30T15:30:00.000Z');
 });
 

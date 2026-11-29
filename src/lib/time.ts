@@ -1,5 +1,4 @@
 const KST_OFFSET = '+09:00';
-const DAY = 24 * 60 * 60 * 1000;
 
 const formatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
@@ -16,12 +15,15 @@ function parts(iso: string) {
   return Object.fromEntries(formatter.formatToParts(new Date(iso)).map((p) => [p.type, p.value])) as Record<string, string>;
 }
 
-/** 종료가 시작보다 빠르거나 같으면 다음 날로 본다. */
-export function kstRange(date: string, start: string, end: string): { startsAt: string; endsAt: string } {
-  const from = new Date(`${date}T${start}:00${KST_OFFSET}`).getTime();
-  let to = new Date(`${date}T${end}:00${KST_OFFSET}`).getTime();
-  if (to <= from) to += DAY;
-  return { startsAt: new Date(from).toISOString(), endsAt: new Date(to).toISOString() };
+export function kstInstant(date: string, time: string): string {
+  return new Date(`${date}T${time}:00${KST_OFFSET}`).toISOString();
+}
+
+/** 경기는 항상 2시간이다. 화면에 미리 보여 줄 때 쓰고 저장할 값은 DB가 계산한다. */
+export function endTime(start: string): string | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(start);
+  if (!match) return null;
+  return `${String((Number(match[1]) + 2) % 24).padStart(2, '0')}:${match[2]}`;
 }
 
 export function toKstFields(iso: string): { date: string; time: string } {

@@ -19,7 +19,7 @@ vi.mock('@/server/actions', () => {
   const ok = () => vi.fn(async () => ({ ok: true }));
   return {
     castVote: ok(), setQuarter: ok(), addQuarter: ok(), removeLastQuarter: ok(), setActual: ok(),
-    setGuestActual: ok(), addGuest: ok(), removeGuest: ok(), saveMatchInfo: ok(),
+    setGuestActual: ok(), addGuest: ok(), removeGuest: ok(), saveMatchInfo: ok(), searchPlaces: vi.fn(),
   };
 });
 
@@ -28,7 +28,7 @@ afterEach(cleanup);
 
 const match: PublicMatch = {
   id: 'm1', weekStart: '2026-11-30', status: 'finished', startsAt: '2026-12-06T09:00:00Z', endsAt: '2026-12-06T11:00:00Z',
-  opponentName: '상대팀', venueName: '풋살파크', venueAddress: '서울시 주소', memo: '', revision: 3,
+  opponentName: '상대팀', venueName: '풋살파크', venueAddress: '서울시 주소', venuePlaceId: null, memo: '', revision: 3,
   ourScore: 9, theirScore: 7, headcount: 4, guestCount: 2,
 };
 const person = (over: Partial<Attendee>): Attendee => ({
@@ -168,4 +168,63 @@ test('저장하는 동안 Enter를 다시 눌러도 한 번만 보낸다', async
   fireEvent.submit(form);
   expect(actions.saveMatchInfo).toHaveBeenCalledTimes(1);
   await act(async () => done({ ok: true }));
+});
+
+test('시작 시각만 받고 2시간 뒤 종료를 알려 준다', () => {
+  render(<MatchForm match={{ ...match, startsAt: '2026-12-06T11:00:00Z', endsAt: '2026-12-06T13:00:00Z' }} opponents={[]} venues={[]} />);
+  expect(screen.queryByLabelText('종료')).not.toBeInTheDocument();
+  const start = screen.getByLabelText('시작 시각');
+  expect(start).toHaveValue('20:00');
+  expect(start).toHaveAccessibleDescription('22:00에 끝나요 (2시간)');
+  fireEvent.change(start, { target: { value: '22:30' } });
+  expect(start).toHaveAccessibleDescription('다음 날 00:30에 끝나요 (2시간)');
+});
+
+describe('카카오맵에서 구장 찾기', () => {
+  const place = { id: '27531028', name: '풋살파크 2구장', address: '인천 연수구 예시로 1' };
+  const open = async () => {
+    const { container } = render(<MatchForm match={{ ...match, venueName: '우리구장', venueAddress: '내가 적은 주소' }} opponents={[]} venues={[]} />);
+    await userEvent.click(screen.getByRole('button', { name: '카카오맵에서 찾기' }));
+    const id = () => container.querySelector<HTMLInputElement>('input[name="placeId"]')!.value;
+    return { id };
+  };
+
+  test('고르면 장소 ID만 채우고 직접 적은 이름과 주소는 바꾸지 않는다', async () => {
+    vi.mocked(actions.searchPlaces).mockResolvedValueOnce({ ok: true, places: [place] });
+    const { id } = await open();
+    await userEvent.click(screen.getByRole('button', { name: '검색' }));
+    await userEvent.click(await screen.findByRole('button', { name: /풋살파크 2구장/ }));
+    expect(id()).toBe('27531028');
+    expect(screen.getByLabelText('구장')).toHaveValue('우리구장');
+    expect(screen.getByLabelText('주소')).toHaveValue('내가 적은 주소');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '연결 해제' }));
+    expect(id()).toBe('');
+  });
+
+  test('적어 둔 구장 이름으로 검색을 시작한다', async () => {
+    vi.mocked(actions.searchPlaces).mockResolvedValueOnce({ ok: true, places: [] });
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: '검색' }));
+    expect(actions.searchPlaces).toHaveBeenCalledWith('우리구장');
+    expect(await screen.findByText('찾은 장소가 없어요. 이름을 바꿔 다시 검색해 주세요.')).toBeInTheDocument();
+  });
+
+  test('Enter로 검색해도 매칭을 저장하지 않는다', async () => {
+    vi.mocked(actions.searchPlaces).mockResolvedValueOnce({ ok: true, places: [place] });
+    await open();
+    await userEvent.type(screen.getByLabelText('구장 이름이나 주소'), '{Enter}');
+    expect(actions.searchPlaces).toHaveBeenCalledTimes(1);
+    expect(actions.saveMatchInfo).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['검색 실패', () => vi.mocked(actions.searchPlaces).mockResolvedValueOnce({ ok: false, message: '카카오맵을 검색하지 못했어요' })],
+    ['연결 실패', () => vi.mocked(actions.searchPlaces).mockRejectedValueOnce(new Error('network'))],
+  ])('%s를 알린다', async (_, mock) => {
+    mock();
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: '검색' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('카카오맵을 검색하지 못했어요');
+  });
 });

@@ -16,7 +16,7 @@ const ids = [];
 for (const name of names) ids.push(await db.member(name));
 await db.member('가입대기자', 'pending');
 
-const info = (start) => ['한강FS', `${start}T09:00:00Z`, `${start}T11:00:00Z`, '풋살파크 2구장', '인천시 예시로 1', ''];
+const info = (start) => ['한강FS', `${start}T11:00:00Z`, '풋살파크 2구장', '인천시 예시로 1', '', null];
 const monday = new Date(Date.now() + 9 * 3600_000);
 monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
 const day = (offset) => new Date(monday.getTime() + offset * 86400_000).toISOString().slice(0, 10);
@@ -42,6 +42,9 @@ const next = spawn('pnpm', ['exec', 'next', 'dev', '-H', 'localhost', '-p', Stri
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon',
     NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
     NEXT_PUBLIC_KAKAO_JS_KEY: '',
+    // 카카오 대신 시험용 서버를 검색한다. 어떤 검색어에도 같은 장소가 나온다.
+    KAKAO_REST_API_KEY: 'local',
+    KAKAO_LOCAL_URL: `http://127.0.0.1:${process.env.FAKE_SUPABASE_PORT}`,
     SUPABASE_SERVICE_ROLE_KEY: 'service',
     BOOTSTRAP_CODE: 'local',
     CRON_SECRET: 'local',

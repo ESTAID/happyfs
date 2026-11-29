@@ -17,6 +17,8 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon',
       NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
       NEXT_PUBLIC_KAKAO_JS_KEY: '',
+      KAKAO_REST_API_KEY: 'e2e',
+      KAKAO_LOCAL_URL: 'http://127.0.0.1:54329',
       SUPABASE_SERVICE_ROLE_KEY: 'service',
       CRON_SECRET: 'e2e',
       BOOTSTRAP_CODE: 'e2e',

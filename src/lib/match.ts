@@ -12,6 +12,7 @@ export interface PublicMatch {
   opponentName: string | null;
   venueName: string | null;
   venueAddress: string | null;
+  venuePlaceId: string | null;
   memo: string;
   revision: number;
   ourScore: number | null;

@@ -4,24 +4,31 @@ import { useState } from 'react';
 import type { PublicMatch } from '@/lib/match';
 import { toKstFields } from '@/lib/time';
 import { saveMatchInfo } from '@/server/actions';
+import type { Venue } from '@/server/queries';
 import { ActionForm } from '../action-form';
+import { StartTimeField } from '../start-time-field';
 import { Field, SheetTrigger } from '../ui';
+import { PlacePicker } from './place-picker';
 
 interface Props {
   match: PublicMatch;
   opponents: string[];
-  venues: { name: string; address: string }[];
+  venues: Venue[];
   onSaved?: () => void;
 }
 
 export function MatchForm({ match, opponents, venues, onSaved }: Props) {
+  const [venue, setVenue] = useState(match.venueName ?? '');
   const [address, setAddress] = useState(match.venueAddress ?? '');
+  const [placeId, setPlaceId] = useState(match.venuePlaceId ?? '');
   const start = toKstFields(match.startsAt);
-  const end = toKstFields(match.endsAt);
 
   function onVenue(name: string) {
+    setVenue(name);
     const known = venues.filter((v) => v.name === name);
-    if (known.length === 1) setAddress(known[0]!.address);
+    if (known.length !== 1) return;
+    setAddress(known[0]!.address);
+    setPlaceId(known[0]!.placeId ?? '');
   }
 
   return (
@@ -35,19 +42,17 @@ export function MatchForm({ match, opponents, venues, onSaved }: Props) {
       </Field>
       <datalist id="opponents">{opponents.map((o) => <option key={o} value={o} />)}</datalist>
       <Field label="날짜">{(props) => <input {...props} name="date" type="date" defaultValue={start.date} />}</Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="시작">{(props) => <input {...props} name="start" type="time" defaultValue={start.time} />}</Field>
-        <Field label="종료">{(props) => <input {...props} name="end" type="time" defaultValue={end.time} />}</Field>
-      </div>
+      <StartTimeField initial={start.time} />
       <Field label="구장">
         {(props) => (
-          <input {...props} name="venue" list="venues" maxLength={60} defaultValue={match.venueName ?? ''} autoComplete="off" enterKeyHint="next" onChange={(e) => onVenue(e.target.value)} />
+          <input {...props} name="venue" list="venues" maxLength={60} value={venue} autoComplete="off" enterKeyHint="next" onChange={(e) => onVenue(e.target.value)} />
         )}
       </Field>
       <datalist id="venues">{[...new Set(venues.map((v) => v.name))].map((v) => <option key={v} value={v} />)}</datalist>
       <Field label="주소">
         {(props) => <input {...props} name="address" maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" enterKeyHint="next" />}
       </Field>
+      <PlacePicker placeId={placeId} venue={venue} onPick={setPlaceId} />
       <Field label="메모 (선택)" hint="로그인하지 않은 사람에게도 보여요">
         {(props) => <textarea {...props} name="memo" rows={2} maxLength={500} defaultValue={match.memo} />}
       </Field>

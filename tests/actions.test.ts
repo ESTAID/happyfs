@@ -35,7 +35,7 @@ test.each([
 
 const form = (values: Record<string, string>) => {
   const data = new FormData();
-  for (const [k, v] of Object.entries({ opponent: '상대', date: '2026-12-06', start: '22:00', end: '00:30', venue: '구장', address: '주소', memo: '', ...values })) data.set(k, v);
+  for (const [k, v] of Object.entries({ opponent: '상대', date: '2026-12-06', start: '22:00', venue: '구장', address: '주소', memo: '', ...values })) data.set(k, v);
   return readMatchForm(data);
 };
 
@@ -43,8 +43,8 @@ test('매칭 입력을 RPC 인자로 바꾼다', () => {
   expect(form({})).toEqual({
     ok: true,
     value: {
-      p_opponent: '상대', p_starts: '2026-12-06T13:00:00.000Z', p_ends: '2026-12-06T15:30:00.000Z',
-      p_venue: '구장', p_address: '주소', p_memo: '',
+      p_opponent: '상대', p_starts: '2026-12-06T13:00:00.000Z',
+      p_venue: '구장', p_address: '주소', p_memo: '', p_place_id: null,
     },
   });
 });
@@ -55,3 +55,11 @@ test.each<Record<string, string>>([{ opponent: ' ' }, { venue: '' }, { date: '20
     expect(form(values)).toMatchObject({ ok: false, message: expect.any(String) });
   },
 );
+
+test('고른 장소 ID를 RPC 인자로 바꾼다', () => {
+  expect(form({ placeId: '27531028' })).toMatchObject({ ok: true, value: { p_place_id: '27531028' } });
+});
+
+test('숫자가 아닌 장소 ID는 거절한다', () => {
+  expect(form({ placeId: 'http://evil.test' })).toMatchObject({ ok: false });
+});

@@ -33,7 +33,7 @@ test('매칭 정보를 두 번 저장해도 확정과 전송 기록은 하나다
 test('상대나 구장 이름이 비어 있으면 확정하지 않는다', async () => {
   const s = await votedMatch(db, { votes });
   await expect(
-    s.rpc('save_match_info', s.match, ' ', '2026-12-06T09:00:00Z', '2026-12-06T11:00:00Z', '구장', '주소', ''),
+    s.rpc('save_match_info', s.match, ' ', '2026-12-06T09:00:00Z', '구장', '주소', '', null),
   ).rejects.toMatchObject({ code: 'P0001' });
   expect(await s.status()).toBe('voting');
 });
@@ -173,4 +173,39 @@ test('투표로 되돌리면 이전 점수도 지운다', async () => {
   await s.confirm();
   await s.rpc('start_match', s.match);
   expect(await db.one('select our_score,their_score from quarters where number=1')).toEqual({ our_score: 0, their_score: 0 });
+});
+
+test('시작 시각을 바꾸면 종료 시각은 2시간 뒤가 된다', async () => {
+  const s = await votedMatch(db, { votes });
+  await s.rpc('save_match_info', s.match, '상대팀', '2026-12-06T13:30:00Z', '구장', '주소', '', null);
+  const row = await db.one('select starts_at,ends_at from matches');
+  expect((row.starts_at as Date).toISOString()).toBe('2026-12-06T13:30:00.000Z');
+  expect((row.ends_at as Date).toISOString()).toBe('2026-12-06T15:30:00.000Z');
+});
+
+test('시작 시각이 없으면 확정하지 않는다', async () => {
+  const s = await votedMatch(db, { votes });
+  await expect(s.rpc('save_match_info', s.match, '상대팀', null, '구장', '주소', '', null)).rejects.toMatchObject({ code: 'P0001' });
+});
+
+const save = (s: Awaited<ReturnType<typeof votedMatch>>, placeId: string | null) =>
+  s.rpc('save_match_info', s.match, '상대팀', '2026-12-06T11:00:00Z', '구장', '주소', '', placeId);
+
+test('고른 카카오맵 장소는 ID만 저장한다', async () => {
+  const s = await votedMatch(db, { votes });
+  await save(s, '27531028');
+  expect(await db.one('select name,address,place_id from venues')).toEqual({ name: '구장', address: '주소', place_id: '27531028' });
+  expect((await db.one('select venue_place_id from public_matches')).venue_place_id).toBe('27531028');
+});
+
+test('연결을 해제하고 저장하면 장소 ID를 지운다', async () => {
+  const s = await votedMatch(db, { votes });
+  await save(s, '27531028');
+  await save(s, null);
+  expect((await db.one('select place_id from venues')).place_id).toBeNull();
+});
+
+test.each(['http://evil.test', '1/../2', 'abc', '1'.repeat(21)])('숫자가 아닌 장소 ID %s는 저장하지 않는다', async (placeId) => {
+  const s = await votedMatch(db, { votes });
+  await expect(save(s, placeId)).rejects.toThrow(/check/);
 });

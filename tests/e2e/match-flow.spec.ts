@@ -76,12 +76,22 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await pageA.getByRole('button', { name: '매칭 확정하기' }).click();
   await expect(pageA.getByRole('button', { name: '매칭 확정하고 투표 닫기' })).toBeInViewport({ ratio: 1 });
   await pageA.screenshot({ path: info.outputPath('sheet.png'), animations: 'disabled' });
+  await expect(pageA.getByLabel('시작 시각')).toHaveValue('20:00');
   await pageA.getByLabel('상대 팀').fill('한강FS');
   await pageA.getByLabel('구장').fill('풋살파크 2구장');
+  await pageA.getByRole('button', { name: '카카오맵에서 찾기' }).click();
+  await pageA.getByRole('button', { name: '검색', exact: true }).click();
+  await expect(pageA.getByRole('button', { name: /시험용 풋살장/ })).toBeVisible();
+  await mobileReady(pageA);
+  await pageA.screenshot({ path: info.outputPath('place.png'), animations: 'disabled' });
+  await pageA.getByRole('button', { name: /시험용 풋살장/ }).click();
+  await expect(pageA.getByLabel('구장')).toHaveValue('풋살파크 2구장');
   await pageA.getByLabel('주소').fill('서울시 주소 1');
   await pageA.getByRole('button', { name: '매칭 확정하고 투표 닫기' }).click();
   await expect(pageA.getByRole('heading', { name: 'happyfs vs 한강FS' })).toBeVisible();
   await expect(pageA.getByText('참석 예정 3명 (용병 1명 포함)')).toBeVisible();
+  await expect(pageA.getByRole('link', { name: '지도 보기' })).toHaveAttribute('href', 'https://place.map.kakao.com/27531028');
+  expect(JSON.stringify((await db.admin('select * from venues')).rows)).not.toContain('시험용');
 
   // 투표 화면을 열어 둔 회원이 뒤늦게 눌러도 바뀌지 않는다.
   await pageB.getByRole('button', { name: '참석', exact: true }).click();
@@ -121,7 +131,7 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await expect(guest.getByRole('list', { name: '출전 명단' })).toContainText('이두리');
   await expect(guest.getByRole('list', { name: '출전 명단' })).toContainText('용병 1명');
   const html = await guest.content();
-  for (const secret of ['비밀용병', '투표: ', '변경 이력', '인원 조정']) expect(html).not.toContain(secret);
+  for (const secret of ['시험용', '비밀용병', '투표: ', '변경 이력', '인원 조정']) expect(html).not.toContain(secret);
   expect(await guest.getAttribute('meta[property="og:title"]', 'content')).toBe('happyfs 2:1 한강FS');
   const image = await guest.getAttribute('meta[property="og:image"]', 'content');
   const response = await guest.request.get(image!);
@@ -167,6 +177,7 @@ test('설정을 바꾸고 320px에서도 가로로 밀리지 않는다', async (
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/settings');
   await page.getByLabel('정원 (용병 포함)').fill('10');
+  await expect(page.getByLabel('시작 시각')).toHaveValue('20:00');
   await page.getByRole('button', { name: '저장' }).click();
   await expect.poll(async () => (await db.one('select capacity from settings')).capacity).toBe(10);
   for (const path of ['/', '/settings', '/members', '/login', '/design']) {
@@ -194,7 +205,7 @@ test('글꼴은 쓰는 글자만 받아 1MB를 넘지 않는다', async ({ page 
 test('작은 휴대폰에서도 점수와 인원을 누를 수 있다', async ({ browser }, info) => {
   const id = await db.member('작은화면');
   const match = await db.match({ week_start: '2030-01-07', starts_at: '2030-01-13T09:00:00Z', ends_at: '2030-01-13T11:00:00Z' });
-  await db.rpc(id, 'save_match_info', match, '아주긴이름의상대풋살팀', '2030-01-13T09:00:00Z', '2030-01-13T11:00:00Z', '구장', '주소', '');
+  await db.rpc(id, 'save_match_info', match, '아주긴이름의상대풋살팀', '2030-01-13T09:00:00Z', '구장', '주소', '', null);
   await db.rpc(id, 'start_match', match);
   const page = await login(browser, id);
   await page.setViewportSize({ width: 320, height: 568 });

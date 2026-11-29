@@ -37,6 +37,7 @@ interface PublicMatchRow {
   opponent_name: string | null;
   venue_name: string | null;
   venue_address: string | null;
+  venue_place_id: string | null;
   memo: string;
   revision: number;
   our_score: number | null;
@@ -54,6 +55,7 @@ const toMatch = (r: PublicMatchRow): PublicMatch => ({
   opponentName: r.opponent_name,
   venueName: r.venue_name,
   venueAddress: r.venue_address,
+  venuePlaceId: r.venue_place_id,
   memo: r.memo,
   revision: r.revision,
   ourScore: r.our_score,
@@ -105,16 +107,15 @@ export async function listMembers(): Promise<MemberRow[]> {
 export interface Settings {
   weekday: number;
   start: string;
-  end: string;
   capacity: number;
 }
 
 export async function getSettings(): Promise<Settings | null> {
   const supabase = await userClient();
-  const [s] = rows<{ weekday: number; start_time: string; end_time: string; capacity: number }>(
-    await supabase.from('settings').select('weekday,start_time,end_time,capacity'),
+  const [s] = rows<{ weekday: number; start_time: string; capacity: number }>(
+    await supabase.from('settings').select('weekday,start_time,capacity'),
   );
-  return s ? { weekday: s.weekday, start: s.start_time.slice(0, 5), end: s.end_time.slice(0, 5), capacity: s.capacity } : null;
+  return s ? { weekday: s.weekday, start: s.start_time.slice(0, 5), capacity: s.capacity } : null;
 }
 
 export type Assignment = 'confirmed' | 'waiting' | 'none';
@@ -143,13 +144,19 @@ export interface LogEntry {
   after: Record<string, unknown> | null;
 }
 
+export interface Venue {
+  name: string;
+  address: string;
+  placeId: string | null;
+}
+
 export interface MemberMatch {
   capacity: number;
   attendees: Attendee[];
   guests: Guest[];
   quarters: (Quarter & { version: number })[];
   opponents: string[];
-  venues: { name: string; address: string }[];
+  venues: Venue[];
   log: LogEntry[];
 }
 
@@ -167,7 +174,7 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
     supabase.from('guests').select('id,name,assignment,actual').eq('match_id', id).order('added_at'),
     supabase.from('quarters').select('number,our_score,their_score,version').eq('match_id', id).order('number'),
     supabase.from('opponents').select('name').order('name'),
-    supabase.from('venues').select('name,address').order('name'),
+    supabase.from('venues').select('name,address,place_id').order('name'),
     supabase.from('change_log').select('id,created_at,actor_id,action,before,after').eq('match_id', id)
       .order('id', { ascending: false }).limit(50),
     supabase.from('vote_history').select('id,created_at,member_id,old_choice,new_choice').eq('match_id', id)
@@ -224,7 +231,9 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
       number: q.number, ourScore: q.our_score, theirScore: q.their_score, version: q.version,
     })),
     opponents: rows<{ name: string }>(opponents).map((o) => o.name),
-    venues: rows<{ name: string; address: string }>(venues),
+    venues: rows<{ name: string; address: string; place_id: string | null }>(venues).map((v) => ({
+      name: v.name, address: v.address, placeId: v.place_id,
+    })),
     log: [...changes, ...voteChanges].sort((x, y) => Date.parse(y.at) - Date.parse(x.at)).slice(0, 50)
       .map((l) => withNames(l, names)),
   };

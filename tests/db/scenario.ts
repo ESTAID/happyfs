@@ -10,7 +10,7 @@ export interface Scenario {
   confirm: () => Promise<unknown>;
 }
 
-const INFO = ['상대팀', '2026-12-06T09:00:00Z', '2026-12-06T11:00:00Z', '풋살파크 2구장', '서울시 주소', ''];
+const INFO = ['상대팀', '2026-12-06T09:00:00Z', '풋살파크 2구장', '서울시 주소', '', null];
 
 /** 값이 null이면 투표하지 않은 회원이다. 첫 회원이 모든 작업을 한다. */
 export async function votedMatch(

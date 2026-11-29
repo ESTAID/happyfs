@@ -8,6 +8,8 @@ import { safeNext } from '@/lib/safe-next';
 import { adminClient, userClient } from '@/lib/supabase/server';
 import { isBootstrapCode } from './bootstrap';
 import { readMatchForm, readSettingsForm } from './forms';
+import { searchKakaoPlaces, type PlaceResult } from './places';
+import { getViewer } from './queries';
 import { FALLBACK, toResult, type ActionResult } from './result';
 
 // 권한과 상태 검사는 DB 함수가 한다. 여기서는 입력을 정리해 호출만 한다.
@@ -151,4 +153,11 @@ export async function addQuarter(match: string) {
 
 export async function removeLastQuarter(match: string, version: number) {
   return callRpc('remove_last_quarter', { p_match: match, p_version: version });
+}
+
+/** 회원만 검색할 수 있다. 다른 사람이 우리 앱의 카카오 쿼터를 쓰지 못하게 한다. */
+export async function searchPlaces(query: string): Promise<PlaceResult> {
+  const { member } = await getViewer();
+  if (member?.status !== 'active') return { ok: false, message: '승인된 회원만 할 수 있어요' };
+  return searchKakaoPlaces(String(query));
 }

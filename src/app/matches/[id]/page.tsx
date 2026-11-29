@@ -12,6 +12,7 @@ import { ShareButton } from '@/components/share-button';
 import { Badge, BottomAction, ButtonLink, Section, Tabs } from '@/components/ui';
 import { kindFor, type PublicMatch } from '@/lib/match';
 import { messageFor, shareUrl } from '@/lib/messages';
+import { mapUrl } from '@/lib/place';
 import { formatKst } from '@/lib/time';
 import { getLineup, getMatch, getMemberMatch, getQuarters, getViewer } from '@/server/queries';
 import { matchMetadata } from './metadata';
@@ -63,7 +64,6 @@ export default async function MatchPage({ params }: Props) {
 
 function Place({ match }: { match: PublicMatch }) {
   if (!match.venueName && !match.memo) return null;
-  const query = match.venueAddress || match.venueName || '';
   return (
     <Section>
       {match.venueName ? (
@@ -72,7 +72,7 @@ function Place({ match }: { match: PublicMatch }) {
             {match.venueName}
             {match.venueAddress ? <span className="block font-normal text-muted">{match.venueAddress}</span> : null}
           </p>
-          <a href={`https://map.kakao.com/link/search/${encodeURIComponent(query)}`} target="_blank" rel="noreferrer" className="ui-button shrink-0" data-size="small">
+          <a href={mapUrl(match)} target="_blank" rel="noreferrer" className="ui-button shrink-0" data-size="small">
             지도 보기
           </a>
         </div>

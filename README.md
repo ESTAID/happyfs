@@ -37,11 +37,14 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 1. [카카오 개발자 사이트](https://developers.kakao.com)에서 앱을 만든다.
 2. 카카오 로그인을 켜고 Redirect URI에 `https://<프로젝트 ref>.supabase.co/auth/v1/callback`을 등록한다.
 3. 동의항목에서 닉네임을 켠다.
-4. JavaScript 키의 SDK 도메인과 카카오톡 공유에 쓸 웹 도메인에 배포 주소를 등록한다.
-5. Supabase의 Authentication → Providers → Kakao에 REST API 키와 Client Secret을 넣고 **Allow users without an email**을 켠다.
-6. Supabase의 URL Configuration에 Site URL과 `<배포 주소>/auth/callback`을 등록한다.
+4. 카카오맵 → 사용 설정을 켠다. 구장 검색(로컬 API)에 필요하다.
+5. JavaScript 키의 SDK 도메인과 카카오톡 공유에 쓸 웹 도메인에 배포 주소를 등록한다.
+6. Supabase의 Authentication → Providers → Kakao에 REST API 키와 Client Secret을 넣고 **Allow users without an email**을 켠다.
+7. Supabase의 URL Configuration에 Site URL과 `<배포 주소>/auth/callback`을 등록한다.
 
 **다른 설정보다 로그인을 먼저 확인한다.** 이 저장소는 닉네임만 요청하지만 Supabase가 다른 동의항목(`account_email`, `profile_image`)을 함께 보내는지는 확인하지 못했다. KOE205 오류가 나면 카카오 로그인 화면 주소의 `scope` 값을 보고 켜지 않은 동의항목을 확인한다. `account_email`이 들어 있으면 카카오 앱을 개인 개발자 비즈 앱으로 전환해야 한다.
+
+구장 검색 결과 중 **장소 ID만** 저장한다. 이름과 주소는 회원이 직접 적은 값이다. 로컬 API 결과의 저장 범위가 바뀌었는지 카카오 정책을 확인하고 쓴다.
 
 ### 3. Vercel
 
@@ -52,6 +55,7 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase 값 |
 | `NEXT_PUBLIC_SITE_URL` | 배포 주소 |
 | `NEXT_PUBLIC_KAKAO_JS_KEY` | 카카오 JavaScript 키 |
+| `KAKAO_REST_API_KEY` | 카카오 REST API 키 (서버 전용, 구장 검색) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase 값 (서버 전용) |
 | `BOOTSTRAP_CODE` | 첫 회원 승인에 쓸 긴 임의 문자열 |
 | `CRON_SECRET` | DB 멈춤 방지 요청에 쓸 긴 임의 문자열 |

@@ -4,7 +4,7 @@ import type { PublicMatch } from '@/lib/match';
 
 const match: PublicMatch = {
   id: 'm1', weekStart: '2026-11-30', status: 'confirmed', startsAt: '2026-12-06T09:00:00Z', endsAt: '2026-12-06T11:00:00Z',
-  opponentName: '상대팀', venueName: '풋살파크 2구장', venueAddress: '서울시 주소', memo: '', revision: 3,
+  opponentName: '상대팀', venueName: '풋살파크 2구장', venueAddress: '서울시 주소', venuePlaceId: null, memo: '', revision: 3,
   ourScore: null, theirScore: null, headcount: 12, guestCount: 2,
 };
 

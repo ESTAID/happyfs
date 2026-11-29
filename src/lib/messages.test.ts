@@ -1,11 +1,11 @@
 import { kindFor, outcome, type PublicMatch, type Quarter } from './match';
 import { messageFor, ogText, shareUrl } from './messages';
-import { formatKst, kstRange, toKstFields } from './time';
+import { endTime, formatKst, kstInstant, toKstFields } from './time';
 
 const confirmed: PublicMatch = {
   id: 'm1', weekStart: '2026-11-30', status: 'confirmed',
   startsAt: '2026-12-06T09:00:00Z', endsAt: '2026-12-06T11:00:00Z',
-  opponentName: '상대팀', venueName: '풋살파크 2구장', venueAddress: '서울시 주소', memo: '',
+  opponentName: '상대팀', venueName: '풋살파크 2구장', venueAddress: '서울시 주소', venuePlaceId: null, memo: '',
   revision: 3, ourScore: null, theirScore: null, headcount: 12, guestCount: 2,
 };
 const finished: PublicMatch = { ...confirmed, status: 'finished', ourScore: 9, theirScore: 7 };
@@ -19,12 +19,13 @@ const url = 'https://happyfs.example/matches/m1?v=3';
 
 describe('시간', () => {
   test('입력한 시각을 KST로 해석한다', () => {
-    expect(kstRange('2026-12-06', '18:00', '20:00')).toEqual({
-      startsAt: '2026-12-06T09:00:00.000Z', endsAt: '2026-12-06T11:00:00.000Z',
-    });
+    expect(kstInstant('2026-12-06', '20:00')).toBe('2026-12-06T11:00:00.000Z');
   });
-  test('자정을 넘는 경기는 다음 날 끝난다', () => {
-    expect(kstRange('2026-12-06', '22:00', '00:30').endsAt).toBe('2026-12-06T15:30:00.000Z');
+  test.each([['20:00', '22:00'], ['22:30', '00:30'], ['23:59', '01:59']])('%s에 시작하면 %s에 끝난다', (start, end) => {
+    expect(endTime(start)).toBe(end);
+  });
+  test.each(['', '9:00', '25:00'])('시각이 아닌 값 %j의 종료 시각은 없다', (start) => {
+    expect(endTime(start)).toBeNull();
   });
   test('날짜와 요일, 시각을 표시한다', () => {
     expect(formatKst('2026-12-06T09:00:00Z', '2026-12-06T11:00:00Z')).toBe('12/6(일) 18:00–20:00');

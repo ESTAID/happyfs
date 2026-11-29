@@ -87,6 +87,9 @@ export async function startFakeSupabase(): Promise<{ db: Db; server: Server }> {
     };
     try {
       const who = caller(req);
+      if (url.pathname === '/v2/local/search/keyword.json') {
+        return send(200, { documents: [{ id: '27531028', place_name: '시험용 풋살장', road_address_name: '인천 연수구 시험용로 1', address_name: '' }] });
+      }
       if (url.pathname === '/auth/v1/authorize') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(await loginPage(db, url.searchParams.get('redirect_to')!));
         return;

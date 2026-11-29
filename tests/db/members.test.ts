@@ -67,8 +67,8 @@ test('회원 이름 변경은 이력에 남는다', async () => {
 
 test('설정을 바꾼다', async () => {
   const a = await db.member('A');
-  await db.rpc(a, 'update_settings', 6, '20:00', '22:00', 10);
-  expect(await db.one('select weekday,start_time,end_time,capacity from settings')).toEqual({
-    weekday: 6, start_time: '20:00:00', end_time: '22:00:00', capacity: 10,
+  await db.rpc(a, 'update_settings', 6, '19:00', 10);
+  expect(await db.one('select weekday,start_time,capacity from settings')).toEqual({
+    weekday: 6, start_time: '19:00:00', capacity: 10,
   });
 });
