@@ -1,0 +1,57 @@
+import { ACTUAL_LABEL, CHOICE_LABEL, STATUS_LABEL } from '@/lib/match';
+import { formatKst, formatStamp } from '@/lib/time';
+import type { LogEntry } from '@/server/queries';
+
+const LABELS: Record<string, string> = { ...STATUS_LABEL };
+const choice = (v: unknown) => CHOICE_LABEL[v as keyof typeof CHOICE_LABEL] ?? '무응답';
+const actual = (v: unknown) => ACTUAL_LABEL[v as keyof typeof ACTUAL_LABEL] ?? '기록 없음';
+
+function info(v: LogEntry['before']): string {
+  if (!v?.opponent) return '미정';
+  return [v.opponent, formatKst(String(v.starts_at), String(v.ends_at)), v.venue, v.address, v.memo].filter(Boolean).join(' · ');
+}
+
+function describe({ action, before, after }: LogEntry): string {
+  switch (action) {
+    case 'cast_vote':
+      return `투표 ${choice(before?.choice)} → ${choice(after?.choice)}`;
+    case 'set_quarter':
+      return `${after?.number}쿼터 ${before?.our_score}:${before?.their_score} → ${after?.our_score}:${after?.their_score}`;
+    case 'add_quarter':
+      return `${after?.number}쿼터 추가`;
+    case 'remove_quarter':
+      return `${before?.number}쿼터 삭제 (${before?.our_score}:${before?.their_score})`;
+    case 'set_actual':
+      return `${after?.member ?? ''} 실제 참석 ${actual(before?.actual)} → ${actual(after?.actual)}`;
+    case 'set_guest_actual':
+      return `용병 실제 참석 ${actual(before?.actual)} → ${actual(after?.actual)}`;
+    case 'add_guest':
+      return `용병 ${after?.name} 추가`;
+    case 'remove_guest':
+      return `용병 ${before?.name} 빼기`;
+    case 'set_capacity':
+      return `정원 ${before?.capacity}명 → ${after?.capacity}명`;
+    case 'save_match_info':
+      return `매칭 정보 ${info(before)} → ${info(after)}`;
+    default:
+      return `${LABELS[String(before?.status)] ?? ''} → ${LABELS[String(after?.status)] ?? action}`;
+  }
+}
+
+export function HistoryPanel({ log }: { log: LogEntry[] }) {
+  return (
+    <details>
+      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">변경 이력 {log.length}건</summary>
+      <ol className="space-y-3 text-sm">
+        {log.map((entry) => (
+          <li key={entry.id}>
+            <time dateTime={entry.at} className="block text-muted">
+              {formatStamp(entry.at)}
+            </time>
+            <span className="break-words">{`${entry.actor} · ${describe(entry)}`}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
