@@ -15,7 +15,6 @@ const names = ['김하나', '이두리', '박세찬', '최네모', '정다섯', 
 const ids = [];
 for (const name of names) ids.push(await db.member(name));
 await db.admin('update members set is_admin=true where id=$1', [ids[0]]);
-await db.member('가입대기자', 'pending');
 
 const info = (start) => ['한강FS', `${start}T11:00:00Z`, '풋살파크 2구장', '인천시 예시로 1', '', null];
 const monday = new Date(Date.now() + 9 * 3600_000);

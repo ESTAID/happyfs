@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createDb, type Db } from './harness';
 
 let db: Db;
@@ -8,29 +9,34 @@ afterEach(() => db.close());
 
 const status = async (id: string) => (await db.one('select status from members where id=$1', [id])).status;
 
-test('로그인한 사람이 이름을 적으면 가입 대기가 된다', async () => {
+test('로그인한 사람이 이름을 적으면 승인 없이 뷰어가 된다', async () => {
   const id = await db.user();
   await db.rpc(id, 'request_join', '  김가입 ');
-  expect(await db.one('select name,status from members where id=$1', [id])).toEqual({ name: '김가입', status: 'pending' });
+  expect(await db.one('select name,status,is_admin from members where id=$1', [id])).toEqual({ name: '김가입', status: 'active', is_admin: false });
 });
 
-test('관리자가 가입 대기를 승인한다', async () => {
-  const a = await db.member('A', 'active', true);
-  const b = await db.member('B', 'pending');
-  await db.rpc(a, 'approve_member', b);
-  expect(await status(b)).toBe('active');
+test('로그인하지 않으면 가입할 수 없다', async () => {
+  await expect(db.rpc(null, 'request_join', '김가입')).rejects.toMatchObject({ code: '42501' });
 });
 
-test('가입 대기 회원은 자신을 승인할 수 없다', async () => {
-  const b = await db.member('B', 'pending');
-  await expect(db.rpc(b, 'approve_member', b)).rejects.toMatchObject({ code: '42501' });
+test('가입한 뒤 다시 신청해도 이름이 바뀌지 않는다', async () => {
+  const id = await db.user();
+  await db.rpc(id, 'request_join', '김가입');
+  await expect(db.rpc(id, 'request_join', '다른이름')).rejects.toMatchObject({ code: 'P0001' });
+  expect((await db.one('select name from members where id=$1', [id])).name).toBe('김가입');
+});
+
+test('승인 전에 가입을 신청한 사람은 migration에서 뷰어가 된다', async () => {
+  const pending = await db.member('대기', 'pending');
+  const inactive = await db.member('비활성', 'inactive');
+  await db.admin(readFileSync('supabase/migrations/0006_open_join.sql', 'utf8').match(/^update public\.members[^;]*;/m)![0]);
+  expect(await db.one('select status,is_admin from members where id=$1', [pending])).toEqual({ status: 'active', is_admin: false });
+  expect(await status(inactive)).toBe('inactive');
 });
 
 test('비활성 회원은 다시 신청해도 활성화되지 않는다', async () => {
-  const a = await db.member('A', 'active', true);
   const b = await db.member('B', 'inactive');
   await expect(db.rpc(b, 'request_join', 'B')).rejects.toMatchObject({ code: 'P0001' });
-  await expect(db.rpc(a, 'approve_member', b)).rejects.toMatchObject({ code: 'P0001' });
 });
 
 test('관리자가 비활성 회원을 다시 활성으로 바꾼다', async () => {

@@ -48,7 +48,6 @@ describe('뷰어', () => {
     ['set_match_capacity', () => [s.match, 5]],
     ['ensure_this_week_match', () => []],
     ['update_settings', () => [1, '20:00', 10]],
-    ['approve_member', () => [viewer]],
     ['rename_member', () => [viewer, '새이름']],
     ['set_member_active', () => [admin, false]],
     ['set_member_admin', () => [viewer, true]],
@@ -77,10 +76,8 @@ test('관리자가 확정한 뒤 시작, 인원, 점수, 종료, 되돌리기를
   expect(await s.status()).toBe('playing');
 });
 
-test('승인된 사람은 뷰어로 시작한다', async () => {
-  const p = await db.member('P', 'pending');
-  await db.rpc(admin, 'approve_member', p);
-  expect(await isAdmin(p)).toBe(false);
+test('승인 함수는 없다', async () => {
+  expect((await db.admin(`select 1 from pg_proc where proname='approve_member'`)).rows).toEqual([]);
 });
 
 test('관리자가 뷰어를 관리자로 지정하고 해제한다', async () => {

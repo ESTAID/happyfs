@@ -28,21 +28,34 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 
 ### 1. Supabase
 
-1. 프로젝트를 만들고 `pnpm exec supabase login`, `pnpm exec supabase link`, `pnpm exec supabase db push`로 migration을 적용한다.
+1. 프로젝트를 만들고 `pnpm exec supabase login`, `pnpm exec supabase link`, `pnpm exec supabase db push --remote`로 migration을 적용한다.
 2. SQL Editor에서 `select jobname, schedule from cron.job;`을 실행해 `open-weekly-vote`와 `0 2 * * 1`을 확인한다.
 3. Project Settings의 API 화면에서 URL과 anon key를 확인한다. service_role key는 쓰지 않는다.
 
 ### 2. 카카오 앱
 
 1. [카카오 개발자 사이트](https://developers.kakao.com)에서 앱을 만든다.
-2. 카카오 로그인을 켜고 Redirect URI에 `https://<프로젝트 ref>.supabase.co/auth/v1/callback`을 등록한다.
-3. 동의항목에서 닉네임을 켠다.
+2. 카카오 로그인과 **OpenID Connect**를 켜고 앱 → 플랫폼 키 → REST API 키의 Redirect URI에 `https://<프로젝트 ref>.supabase.co/auth/v1/callback`을 등록한다.
+3. 동의항목은 켜지 않는다. 앱은 닉네임, 이메일, 프로필 사진을 쓰지 않는다.
 4. 카카오맵 → 사용 설정을 켠다. 구장 검색(로컬 API)에 필요하다.
 5. JavaScript 키의 SDK 도메인과 카카오톡 공유에 쓸 웹 도메인에 배포 주소를 등록한다.
-6. Supabase의 Authentication → Providers → Kakao에 REST API 키와 Client Secret을 넣고 **Allow users without an email**을 켠다.
-7. Supabase의 URL Configuration에 Site URL과 `<배포 주소>/auth/callback`을 등록한다.
+6. Supabase의 Authentication → Sign In / Providers → **Custom Providers** → New Provider에 아래 값을 넣는다. 목록에 있는 기본 Kakao는 꺼 둔다.
 
-**다른 설정보다 로그인을 먼저 확인한다.** 이 저장소는 닉네임만 요청하지만 Supabase가 다른 동의항목(`account_email`, `profile_image`)을 함께 보내는지는 확인하지 못했다. KOE205 오류가 나면 카카오 로그인 화면 주소의 `scope` 값을 보고 켜지 않은 동의항목을 확인한다. `account_email`이 들어 있으면 카카오 앱을 개인 개발자 비즈 앱으로 전환해야 한다.
+   | 항목 | 값 |
+   |---|---|
+   | Provider Identifier | `kakao` (`custom:`은 이미 적혀 있다) |
+   | Display Name | `Kakao` |
+   | Configuration Method | Auto-discovery |
+   | Issuer URL | `https://kauth.kakao.com` |
+   | Discovery URL | 비워 둔다 |
+   | Client ID, Client Secret | 카카오 REST API 키와 Client Secret |
+   | Scopes | `openid` |
+   | Allow users without email | 켬 |
+
+7. Supabase의 Sign In / Providers에서 **Email**을 끈다. 켜 두면 카카오 없이 만든 계정도 승인 없이 뷰어가 된다.
+8. Supabase의 URL Configuration에 Site URL과 `<배포 주소>/auth/callback`을 등록한다.
+
+기본 Kakao Provider는 `account_email`과 `profile_image`를 항상 요청해서 쓰지 않는다. 로그인에서 KOE205 오류가 나면 카카오 로그인 화면 주소의 `scope` 값을 보고 Custom Provider의 Scopes를 확인한다.
 
 구장 검색 결과 중 **장소 ID만** 저장한다. 이름과 주소는 회원이 직접 적은 값이다. 로컬 API 결과의 저장 범위가 바뀌었는지 카카오 정책을 확인하고 쓴다.
 
@@ -76,12 +89,12 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 앱에는 첫 관리자를 만드는 화면이 없다. 본인이 카카오로 로그인해 이름을 적은 뒤 Supabase의 SQL Editor에서 한 번 실행한다.
 
 ```sql
-update public.members set status = 'active', is_admin = true where id = (
-  select id from public.members where name = '<내 이름>' and status = 'pending'
+update public.members set is_admin = true where id = (
+  select id from public.members where name = '<내 이름>' and status = 'active'
 );
 ```
 
-같은 이름의 가입 대기자가 둘 이상이면 오류가 나고 아무도 바뀌지 않는다. 이후에는 관리자가 회원 화면에서 가입을 승인하고 다른 관리자를 지정한다.
+같은 이름의 회원이 둘 이상이면 오류가 나고 아무도 바뀌지 않는다. 가입은 승인 없이 바로 되고 모두 뷰어로 시작한다. 이후에는 관리자가 회원 화면에서 다른 관리자를 지정하고 회원이 아닌 사람을 비활성으로 바꾼다.
 
 설정 화면에서 요일, 시각, 정원을 실제 값으로 바꾼다.
 
@@ -105,7 +118,7 @@ SUPABASE_DB_URL='<접속 문자열>' scripts/backup.sh ~/Backups
 
 **복원은 아직 시험하지 않았다.** 새 Supabase 프로젝트에는 `auth` schema가 이미 있고 월요일 예약(`cron` schema)은 백업에 들어 있지 않으므로 `pg_restore`만으로는 끝나지 않는다. 기록을 쌓기 전에 빈 프로젝트에서 다음 순서를 시험하고 맞는 명령을 여기에 적는다.
 
-1. `pnpm exec supabase db push`로 schema와 월요일 예약을 만든다.
+1. `pnpm exec supabase db push --remote`로 schema와 월요일 예약을 만든다.
 2. 새 프로젝트의 `settings` 기본 행을 지운 뒤 `auth.users`, `auth.identities`, `public` 순서로 데이터만 복원한다.
 3. 로그인, 지난 경기, `select * from cron.job;`을 확인한다.
 

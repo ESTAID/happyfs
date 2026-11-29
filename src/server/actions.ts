@@ -31,8 +31,8 @@ export async function signIn(formData: FormData): Promise<void> {
   });
   const supabase = await userClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'kakao',
-    options: { redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`, scopes: 'profile_nickname' },
+    provider: 'custom:kakao',
+    options: { redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback` },
   });
   redirect(error || !data.url ? '/login?error=1' : data.url);
 }
@@ -47,10 +47,6 @@ export async function requestJoin(formData: FormData): Promise<ActionResult> {
   const name = String(formData.get('name') ?? '').trim();
   if (name.length < 1 || name.length > 20) return { ok: false, message: '이름을 1~20자로 입력해 주세요' };
   return callRpc('request_join', { p_name: name });
-}
-
-export async function approveMember(id: string) {
-  return callRpc('approve_member', { p_id: id });
 }
 
 export async function renameMember(id: string, formData: FormData): Promise<ActionResult> {

@@ -161,27 +161,24 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   ]);
 });
 
-test('가입 대기 회원은 승인을 받기 전까지 기록을 고칠 수 없다', async ({ browser }) => {
-  const admin = await db.member('승인자', 'active', true);
+test('로그인해 이름을 적으면 바로 뷰어가 되고 관리 화면은 볼 수 없다', async ({ browser }) => {
+  const admin = await db.member('관리자', 'active', true);
   const id = await db.user();
   const page = await login(browser, id);
   await page.goto('/join');
   await page.getByLabel('이름').fill('최가입');
-  await page.getByRole('button', { name: '가입 신청' }).click();
-  await expect(page.getByRole('heading', { name: '승인을 기다리고 있어요' })).toBeVisible();
-  await page.goto('/members');
-  await expect(page).toHaveURL(/\/login/);
-
-  const adminPage = await login(browser, admin);
-  await adminPage.goto('/members');
-  await confirm(adminPage, '승인');
-  await expect(adminPage.getByText('기다리는 사람이 없어요.')).toBeVisible();
-  // 승인된 뒤에도 뷰어라 회원 관리와 기본 일정은 볼 수 없다.
+  await page.getByRole('button', { name: '가입하기' }).click();
+  await expect(page).toHaveURL(/\/$/);
   await page.goto('/members');
   await expect(page).toHaveURL(/\/$/);
   await page.goto('/settings');
   await expect(page.getByText('최가입 님 · 뷰어')).toBeVisible();
   await expect(page.getByLabel('시작 시각')).toHaveCount(0);
+
+  const adminPage = await login(browser, admin);
+  await adminPage.goto('/members');
+  await expect(adminPage.getByRole('button', { name: /최가입/ })).toBeVisible();
+  await expect(adminPage.getByText('가입 대기')).toHaveCount(0);
 });
 
 test('설정을 바꾸고 320px에서도 가로로 밀리지 않는다', async ({ browser }) => {

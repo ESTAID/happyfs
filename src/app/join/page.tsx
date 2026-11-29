@@ -18,10 +18,10 @@ export default async function JoinPage() {
   }
   return (
     <>
-      <PageTitle>{member ? '승인을 기다리고 있어요' : '동호회에서 쓰는 이름을 적어 주세요'}</PageTitle>
-      <p className="mb-6 px-1 text-muted">{member ? '관리자가 승인하면 투표할 수 있어요.' : '관리자가 이름을 보고 승인해요. 이 이름은 출전 명단에 공개돼요.'}</p>
+      <PageTitle>동호회에서 쓰는 이름을 적어 주세요</PageTitle>
+      <p className="mb-6 px-1 text-muted">이름을 적으면 바로 투표할 수 있어요. 이 이름은 출전 명단에 공개돼요.</p>
       <Section>
-      <ActionForm action={requestJoin} submit={member ? '이름 바꾸기' : '가입 신청'}>
+      <ActionForm action={requestJoin} submit="가입하기">
         <Field label="이름">{(props) => <input {...props} name="name" maxLength={20} defaultValue={member?.name ?? ''} autoComplete="name" />}</Field>
       </ActionForm>
       </Section>

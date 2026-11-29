@@ -9,7 +9,7 @@ export default async function LoginPage({ searchParams }: Props) {
   return (
     <>
       <PageTitle>카카오로 로그인하고 투표해 주세요</PageTitle>
-      <p className="mb-6 px-1 text-muted">투표는 승인된 회원이 할 수 있어요. 경기 기록은 로그인하지 않아도 볼 수 있어요.</p>
+      <p className="mb-6 px-1 text-muted">투표하려면 로그인하고 이름을 적어 주세요. 경기 기록은 로그인하지 않아도 볼 수 있어요.</p>
       <Notice>{error ? '로그인하지 못했어요. 다시 시도해 주세요.' : null}</Notice>
       <BottomAction>
         <form action={signIn}>
