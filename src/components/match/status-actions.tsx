@@ -30,17 +30,14 @@ const REVERT: Partial<Record<MatchStatus, { label: string; question: string }>> 
   cancelled: { label: '경기 복구', question: '취소하기 전 상태로 되돌릴까요?' },
 };
 
-/** 확정과 취소, 그리고 그 둘을 되돌리는 것은 관리자만 할 수 있다. */
-const ADMIN_REVERT: MatchStatus[] = ['confirmed', 'cancelled'];
-
-export function StatusRows({ matchId, status, isAdmin }: Props & { isAdmin: boolean }) {
-  const revert = isAdmin || !ADMIN_REVERT.includes(status) ? REVERT[status] : undefined;
+export function StatusRows({ matchId, status }: Props) {
+  const revert = REVERT[status];
   return (
     <>
       {revert ? (
         <ConfirmButton key={`revert-${status}`} label={revert.label} question={revert.question} trigger="row" action={() => revertMatch(matchId, status)} />
       ) : null}
-      {isAdmin && (status === 'voting' || status === 'confirmed' || status === 'playing') ? (
+      {status === 'voting' || status === 'confirmed' || status === 'playing' ? (
         <ConfirmButton key={`cancel-${status}`} label="경기 취소" question="이 경기를 취소할까요? 나중에 복구할 수 있어요." tone="danger" trigger="row"
           action={() => cancelMatch(matchId, status)} />
       ) : null}

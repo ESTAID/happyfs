@@ -5,8 +5,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { Actual, Choice, MatchStatus } from '@/lib/match';
 import { safeNext } from '@/lib/safe-next';
-import { adminClient, userClient } from '@/lib/supabase/server';
-import { isBootstrapCode } from './bootstrap';
+import { userClient } from '@/lib/supabase/server';
 import { readMatchForm, readSettingsForm } from './forms';
 import { searchKakaoPlaces, type PlaceResult } from './places';
 import { getViewer } from './queries';
@@ -48,18 +47,6 @@ export async function requestJoin(formData: FormData): Promise<ActionResult> {
   const name = String(formData.get('name') ?? '').trim();
   if (name.length < 1 || name.length > 20) return { ok: false, message: '이름을 1~20자로 입력해 주세요' };
   return callRpc('request_join', { p_name: name });
-}
-
-export async function bootstrap(formData: FormData): Promise<ActionResult> {
-  const supabase = await userClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return { ok: false, message: '로그인이 필요해요' };
-  if (!isBootstrapCode(String(formData.get('code') ?? ''), process.env.BOOTSTRAP_CODE)) {
-    return { ok: false, message: '초기 코드가 맞지 않아요' };
-  }
-  const { error } = await adminClient().rpc('bootstrap_member', { p_id: data.user.id });
-  revalidatePath('/', 'layout');
-  return toResult(error);
 }
 
 export async function approveMember(id: string) {
@@ -159,9 +146,9 @@ export async function removeLastQuarter(match: string, version: number) {
   return callRpc('remove_last_quarter', { p_match: match, p_version: version });
 }
 
-/** 회원만 검색할 수 있다. 다른 사람이 우리 앱의 카카오 쿼터를 쓰지 못하게 한다. */
+/** 관리자만 검색할 수 있다. 다른 사람이 우리 앱의 카카오 쿼터를 쓰지 못하게 한다. */
 export async function searchPlaces(query: string): Promise<PlaceResult> {
   const { member } = await getViewer();
-  if (member?.status !== 'active') return { ok: false, message: '승인된 회원만 할 수 있어요' };
+  if (!member?.is_admin) return { ok: false, message: '관리자만 할 수 있어요' };
   return searchKakaoPlaces(String(query));
 }

@@ -65,7 +65,7 @@ end $$;
 create function public.approve_member(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   update public.members set status = 'active' where id = p_id and status = 'pending';
   if not found then
     perform public.fail('가입 대기 중인 사람이 아니에요');
@@ -73,24 +73,11 @@ begin
   perform public.log_change(null, 'approve_member', null, jsonb_build_object('id', p_id));
 end $$;
 
-create function public.bootstrap_member(p_id uuid) returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  lock table public.members in share row exclusive mode;
-  if exists (select 1 from public.members where status = 'active') then
-    perform public.fail('이미 회원이 있어요. 기존 회원에게 승인을 요청해 주세요');
-  end if;
-  update public.members set status = 'active', is_admin = true where id = p_id and status = 'pending';
-  if not found then
-    perform public.fail('가입 대기 중인 사람이 아니에요');
-  end if;
-end $$;
-
 create function public.rename_member(p_id uuid, p_name text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_old text;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   select name into v_old from public.members where id = p_id for update;
   if not found then
     perform public.fail('회원을 찾을 수 없어요');
@@ -107,7 +94,7 @@ declare
   v_admin boolean;
 begin
   lock table public.members in share row exclusive mode;
-  perform public.assert_member();
+  perform public.assert_admin();
   select status, is_admin into v_status, v_admin from public.members where id = p_id;
   if v_status is null or v_status = 'pending' then
     perform public.fail('승인된 적이 있는 회원이 아니에요');
@@ -115,16 +102,10 @@ begin
   if p_active is null then
     perform public.fail('활성 여부를 골라 주세요');
   end if;
-  if not p_active and (select count(*) from public.members where status = 'active' and id <> p_id) = 0 then
-    perform public.fail('마지막 회원은 비활성화할 수 없어요');
+  if v_admin and not p_active and not exists (select 1 from public.members where is_admin and id <> p_id) then
+    perform public.fail('마지막 관리자는 비활성화할 수 없어요');
   end if;
-  if v_admin and not p_active then
-    perform public.assert_admin();
-    if not exists (select 1 from public.members where is_admin and id <> p_id) then
-      perform public.fail('마지막 관리자는 비활성화할 수 없어요');
-    end if;
-  end if;
-  -- 비활성화하면 관리자 권한도 없앤다. 일반 회원이 다시 활성화해도 권한은 돌아오지 않는다.
+  -- 비활성화하면 관리자 권한도 없앤다. 다시 활성화하면 뷰어가 된다.
   update public.members
   set status = case when p_active then 'active' else 'inactive' end, is_admin = is_admin and p_active
   where id = p_id;
@@ -151,7 +132,7 @@ create function public.update_settings(p_weekday int, p_start time, p_capacity i
 language plpgsql security definer set search_path = '' as $$
 declare v_before jsonb;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   select to_jsonb(s) into v_before from public.settings s where id = 1 for update;
   update public.settings
   set weekday = p_weekday, start_time = p_start, capacity = p_capacity where id = 1;
@@ -187,7 +168,7 @@ end $$;
 create function public.ensure_this_week_match() returns uuid
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   return public.create_week_match((date_trunc('week', now() at time zone 'Asia/Seoul'))::date);
 end $$;
 
@@ -225,7 +206,7 @@ declare
   m public.matches;
   v_id uuid;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   m := public.lock_match(p_match, array['voting', 'confirmed', 'playing']);
   insert into public.guests(match_id, name, added_at, assignment, actual)
   values (p_match, btrim(p_name), clock_timestamp(),
@@ -241,7 +222,7 @@ create function public.remove_guest(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare g public.guests;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   select * into g from public.guests where id = p_id;
   if not found then
     perform public.fail('용병을 찾을 수 없어요');
@@ -256,7 +237,7 @@ create function public.set_match_capacity(p_match uuid, p_capacity int) returns 
 language plpgsql security definer set search_path = '' as $$
 declare m public.matches;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   m := public.lock_match(p_match, array['voting']);
   update public.matches set capacity = p_capacity, revision = revision + 1 where id = p_match;
   perform public.log_change(p_match, 'set_capacity',

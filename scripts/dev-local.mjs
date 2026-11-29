@@ -46,8 +46,6 @@ const next = spawn('pnpm', ['exec', 'next', 'dev', '-H', 'localhost', '-p', Stri
     // 카카오 대신 시험용 서버를 검색한다. 어떤 검색어에도 같은 장소가 나온다.
     KAKAO_REST_API_KEY: 'local',
     KAKAO_LOCAL_URL: `http://127.0.0.1:${process.env.FAKE_SUPABASE_PORT}`,
-    SUPABASE_SERVICE_ROLE_KEY: 'service',
-    BOOTSTRAP_CODE: 'local',
     CRON_SECRET: 'local',
   },
 });

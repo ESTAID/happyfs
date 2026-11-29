@@ -1,5 +1,4 @@
 import { toResult } from '@/server/result';
-import { isBootstrapCode } from '@/server/bootstrap';
 import { readMatchForm } from '@/server/forms';
 
 test('점수 충돌은 conflict로 알린다', () => {
@@ -22,15 +21,6 @@ test('알 수 없는 DB 오류의 내용은 화면에 내보내지 않는다', (
 
 test('오류가 없으면 성공이다', () => {
   expect(toResult(null)).toEqual({ ok: true });
-});
-
-test.each([
-  ['secret-code', 'secret-code', true],
-  ['wrong', 'secret-code', false],
-  ['', '', false],
-  ['', undefined, false],
-])('초기 코드 %j와 설정값 %j의 비교는 %s', (input, expected, result) => {
-  expect(isBootstrapCode(input, expected)).toBe(result);
 });
 
 const form = (values: Record<string, string>) => {

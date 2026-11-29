@@ -45,10 +45,9 @@ async function noSideScroll(page: Page) {
 }
 
 test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 남긴다', async ({ browser }, info) => {
-  const a = await db.member('김하나');
-  await db.admin('update members set is_admin=true where id=$1', [a]);
+  const a = await db.member('김하나', 'active', true);
   const b = await db.member('이두리');
-  const c = await db.member('박세찬');
+  const c = await db.member('박세찬', 'active', true);
   const pageA = await login(browser, a);
   const pageB = await login(browser, b);
   const pageC = await login(browser, c);
@@ -65,10 +64,9 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
     await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
   }
 
-  // 일반 회원에게는 확정과 취소 버튼이 없다.
-  await expect(pageC.getByText('매칭은 관리자가 확정해요')).toBeVisible();
-  await expect(pageC.getByRole('button', { name: '매칭 확정하기' })).toHaveCount(0);
-  await expect(pageC.getByRole('button', { name: '경기 취소' })).toHaveCount(0);
+  // 뷰어에게는 투표만 있고 관리 버튼이 없다.
+  for (const name of ['매칭 확정하기', '경기 취소', '용병 추가', /^정원/]) await expect(pageB.getByRole('button', { name })).toHaveCount(0);
+  await expect(pageB.getByRole('link', { name: '회원' })).toHaveCount(0);
 
   await pageA.reload();
   await pageA.getByRole('button', { name: '용병 추가' }).click();
@@ -127,6 +125,11 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await noSideScroll(pageC);
   await mobileReady(pageC, '경기 종료');
 
+  await pageB.goto(url);
+  for (const name of ['경기 종료', '매칭 정보 수정', '경기 시작 취소', /점 더하기/]) await expect(pageB.getByRole('button', { name })).toHaveCount(0);
+  await expect(pageB.getByRole('tab')).toHaveCount(0);
+  await pageB.screenshot({ path: info.outputPath('viewer.png') });
+
   await confirm(pageC, '경기 종료');
   await expect(pageC.getByText('경기 종료', { exact: true }).first()).toBeVisible();
 
@@ -159,7 +162,7 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
 });
 
 test('가입 대기 회원은 승인을 받기 전까지 기록을 고칠 수 없다', async ({ browser }) => {
-  const admin = await db.member('승인자');
+  const admin = await db.member('승인자', 'active', true);
   const id = await db.user();
   const page = await login(browser, id);
   await page.goto('/join');
@@ -173,12 +176,16 @@ test('가입 대기 회원은 승인을 받기 전까지 기록을 고칠 수 �
   await adminPage.goto('/members');
   await confirm(adminPage, '승인');
   await expect(adminPage.getByText('기다리는 사람이 없어요.')).toBeVisible();
+  // 승인된 뒤에도 뷰어라 회원 관리와 기본 일정은 볼 수 없다.
   await page.goto('/members');
-  await expect(page.getByRole('heading', { name: '회원', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/settings');
+  await expect(page.getByText('최가입 님 · 뷰어')).toBeVisible();
+  await expect(page.getByLabel('시작 시각')).toHaveCount(0);
 });
 
 test('설정을 바꾸고 320px에서도 가로로 밀리지 않는다', async ({ browser }) => {
-  const id = await db.member('설정자');
+  const id = await db.member('설정자', 'active', true);
   const page = await login(browser, id);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/settings');
@@ -209,8 +216,7 @@ test('글꼴은 쓰는 글자만 받아 1MB를 넘지 않는다', async ({ page 
 });
 
 test('작은 휴대폰에서도 점수와 인원을 누를 수 있다', async ({ browser }, info) => {
-  const id = await db.member('작은화면');
-  await db.admin('update members set is_admin=true where id=$1', [id]);
+  const id = await db.member('작은화면', 'active', true);
   const match = await db.match({ week_start: '2030-01-07', starts_at: '2030-01-13T09:00:00Z', ends_at: '2030-01-13T11:00:00Z' });
   await db.rpc(id, 'save_match_info', match, '아주긴이름의상대풋살팀', '2030-01-13T09:00:00Z', '구장', '주소', '', null);
   await db.rpc(id, 'start_match', match);

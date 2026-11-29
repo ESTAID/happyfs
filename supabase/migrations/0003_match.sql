@@ -45,12 +45,8 @@ declare
   v_venue uuid;
   v_before jsonb;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   m := public.lock_match(p_match, array['voting', 'confirmed', 'playing', 'finished']);
-  -- 투표 중에 저장하면 매칭 확정이다. 확정한 뒤의 수정은 모든 회원이 할 수 있다.
-  if m.status = 'voting' then
-    perform public.assert_admin();
-  end if;
   if coalesce(btrim(p_opponent), '') = '' or coalesce(btrim(p_venue), '') = '' then
     perform public.fail('상대 팀과 구장 이름을 입력해 주세요');
   end if;
@@ -95,7 +91,7 @@ end $$;
 create function public.start_match(p_match uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   perform public.lock_match(p_match, array['confirmed']);
   insert into public.participations(match_id, member_id, actual)
   select p_match, mb.id,
@@ -120,7 +116,7 @@ end $$;
 create function public.finish_match(p_match uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   perform public.lock_match(p_match, array['playing']);
   perform public.change_status(p_match, 'finish_match', 'playing', 'finished');
   perform public.queue_message(p_match, 'match_result');
@@ -130,7 +126,6 @@ create function public.cancel_match(p_match uuid, p_expected text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare m public.matches;
 begin
-  perform public.assert_member();
   perform public.assert_admin();
   m := public.lock_match(p_match, array['voting', 'confirmed', 'playing']);
   if m.status is distinct from p_expected then
@@ -147,14 +142,10 @@ declare
   m public.matches;
   v_to text;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   m := public.lock_match(p_match, array['confirmed', 'playing', 'finished', 'cancelled']);
   if m.status is distinct from p_expected then
     perform public.fail('다른 회원이 먼저 상태를 바꿨어요. 화면을 새로고침해 주세요');
-  end if;
-  -- 확정과 취소를 되돌리는 것도 관리자만 한다.
-  if m.status in ('confirmed', 'cancelled') then
-    perform public.assert_admin();
   end if;
   v_to := case m.status
     when 'confirmed' then 'voting'
@@ -182,7 +173,7 @@ create function public.set_actual(p_match uuid, p_member uuid, p_actual text) re
 language plpgsql security definer set search_path = '' as $$
 declare v_old text;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   perform public.lock_match(p_match, array['playing', 'finished']);
   if not exists (select 1 from public.members where id = p_member and status <> 'pending') then
     perform public.fail('회원을 찾을 수 없어요');
@@ -200,7 +191,7 @@ create function public.set_guest_actual(p_guest uuid, p_actual text) returns voi
 language plpgsql security definer set search_path = '' as $$
 declare g public.guests;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   select * into g from public.guests where id = p_guest;
   perform public.lock_match(g.match_id, array['playing', 'finished']);
   if p_actual is null then
@@ -217,7 +208,7 @@ create function public.set_quarter(p_match uuid, p_number int, p_our int, p_thei
 language plpgsql security definer set search_path = '' as $$
 declare q public.quarters;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   perform public.lock_match(p_match, array['playing', 'finished']);
   if p_our is null or p_their is null or p_our < 0 or p_their < 0 or p_our > 99 or p_their > 99 then
     perform public.fail('점수는 0에서 99 사이로 입력해 주세요');
@@ -239,7 +230,7 @@ create function public.add_quarter(p_match uuid) returns int
 language plpgsql security definer set search_path = '' as $$
 declare v_number int;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   perform public.lock_match(p_match, array['playing', 'finished']);
   select coalesce(max(number), 0) + 1 into v_number from public.quarters where match_id = p_match;
   if v_number > 20 then
@@ -255,7 +246,7 @@ create function public.remove_last_quarter(p_match uuid, p_version int) returns 
 language plpgsql security definer set search_path = '' as $$
 declare q public.quarters;
 begin
-  perform public.assert_member();
+  perform public.assert_admin();
   perform public.lock_match(p_match, array['playing', 'finished']);
   if (select count(*) from public.quarters where match_id = p_match) <= 1 then
     perform public.fail('쿼터는 하나 이상 있어야 해요');

@@ -14,7 +14,7 @@ import { kindFor, type PublicMatch } from '@/lib/match';
 import { messageFor, shareUrl } from '@/lib/messages';
 import { mapUrl } from '@/lib/place';
 import { formatKst } from '@/lib/time';
-import { getLineup, getMatch, getMemberMatch, getQuarters, getViewer } from '@/server/queries';
+import { getLineup, getMatch, getMemberMatch, getQuarters, getViewer, type MemberMatch } from '@/server/queries';
 import { matchMetadata } from './metadata';
 
 export const dynamic = 'force-dynamic';
@@ -82,29 +82,45 @@ function Place({ match }: { match: PublicMatch }) {
   );
 }
 
+/** 뷰어는 보기와 본인 투표만, 관리자는 나머지를 모두 한다. */
 async function MemberArea({ match, meId, isAdmin }: { match: PublicMatch; meId: string; isAdmin: boolean }) {
   const data = await getMemberMatch(match);
-  const started = match.status === 'playing' || match.status === 'finished';
+  const seated = [
+    ...data.attendees.filter((a) => a.assignment === 'confirmed').map((a) => a.name),
+    ...data.guests.filter((g) => g.assignment === 'confirmed').map((g) => `${g.name} (용병)`),
+  ];
   return (
     <>
       {match.status === 'voting' ? (
-        <>
-          <Section title="이번 주에 오시나요?">
-            <VotePanel matchId={match.id} meId={meId} attendees={data.attendees} guests={data.guests} capacity={data.capacity} />
-          </Section>
-          <Section>
-            <CapacityRow matchId={match.id} capacity={data.capacity} />
-            <GuestPanel matchId={match.id} guests={data.guests} />
-          </Section>
-        </>
+        <Section title="이번 주에 오시나요?">
+          <VotePanel matchId={match.id} meId={meId} attendees={data.attendees} guests={data.guests} capacity={data.capacity} />
+        </Section>
       ) : null}
       {match.status === 'confirmed' ? (
         <Section title="참석 예정">
-          <p>{data.attendees.filter((a) => a.assignment === 'confirmed').map((a) => a.name).join(', ') || '없음'}</p>
-          <div className="mt-2"><GuestPanel matchId={match.id} guests={data.guests} /></div>
+          <p>{seated.join(', ') || '없음'}</p>
         </Section>
       ) : null}
-      {started ? (
+      {isAdmin ? <AdminArea match={match} data={data} /> : (
+        <Section>
+          <HistoryPanel log={data.log} />
+        </Section>
+      )}
+    </>
+  );
+}
+
+function AdminArea({ match, data }: { match: PublicMatch; data: MemberMatch }) {
+  const { status } = match;
+  return (
+    <>
+      {status === 'voting' || status === 'confirmed' ? (
+        <Section>
+          {status === 'voting' ? <CapacityRow matchId={match.id} capacity={data.capacity} /> : null}
+          <GuestPanel matchId={match.id} guests={data.guests} />
+        </Section>
+      ) : null}
+      {status === 'playing' || status === 'finished' ? (
         <Tabs
           label="경기 기록"
           tabs={[
@@ -118,7 +134,7 @@ async function MemberArea({ match, meId, isAdmin }: { match: PublicMatch; meId: 
               label: '인원',
               content: (
                 <Section>
-                  <AttendancePanel matchId={match.id} attendees={data.attendees} guests={data.guests} canEditGuests={match.status === 'playing'} />
+                  <AttendancePanel matchId={match.id} attendees={data.attendees} guests={data.guests} canEditGuests={status === 'playing'} />
                 </Section>
               ),
             },
@@ -126,16 +142,15 @@ async function MemberArea({ match, meId, isAdmin }: { match: PublicMatch; meId: 
         />
       ) : null}
       <Section>
-        {match.status !== 'voting' && match.status !== 'cancelled' ? <MatchEdit match={match} opponents={data.opponents} venues={data.venues} /> : null}
-        <StatusRows matchId={match.id} status={match.status} isAdmin={isAdmin} />
+        {status !== 'voting' && status !== 'cancelled' ? <MatchEdit match={match} opponents={data.opponents} venues={data.venues} /> : null}
+        <StatusRows matchId={match.id} status={status} />
         <HistoryPanel log={data.log} />
       </Section>
-      {match.status === 'voting' && !isAdmin ? <p className="mb-3 text-center text-muted">매칭은 관리자가 확정해요</p> : null}
-      {match.status === 'voting' && isAdmin ? (
+      {status === 'voting' ? (
         <BottomAction><MatchConfirm match={match} opponents={data.opponents} venues={data.venues} /></BottomAction>
       ) : null}
-      {match.status === 'confirmed' || match.status === 'playing' ? (
-        <BottomAction><NextStep matchId={match.id} status={match.status} /></BottomAction>
+      {status === 'confirmed' || status === 'playing' ? (
+        <BottomAction><NextStep matchId={match.id} status={status} /></BottomAction>
       ) : null}
     </>
   );

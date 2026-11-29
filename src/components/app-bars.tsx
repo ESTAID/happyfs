@@ -37,13 +37,14 @@ export function TopBar({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-export function BottomNav() {
+export function BottomNav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
+  const tabs = isAdmin ? TABS : TABS.filter((tab) => tab.href !== '/members');
   if (!isTab(path)) return null;
   return (
     <nav aria-label="메뉴" className="ui-bottom ui-nav">
-        <ul className="grid grid-cols-3">
-          {TABS.map((tab) => {
+        <ul className="grid auto-cols-fr grid-flow-col">
+          {tabs.map((tab) => {
             const current = tab.href === path;
             return (
               <li key={tab.href}>

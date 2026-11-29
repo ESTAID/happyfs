@@ -106,13 +106,13 @@ test.each([
   await expect(read(s.ids.b!, sql)).rejects.toMatchObject({ code: '42501' });
 });
 
-test('점수를 입력한 사람이 아니어도 회원이면 고친다', async () => {
+test('점수를 입력한 사람이 아니어도 관리자면 고친다', async () => {
+  await s.rpc('set_member_admin', s.ids.b, true);
   await s.rpc('set_quarter', s.match, 1, 1, 0, 1);
   expect(await db.rpc(s.ids.b!, 'set_quarter', s.match, 1, 1, 1, 2)).toBe(3);
 });
 
 test.each([
-  ['bootstrap_member', () => [s.ids.a]],
   ['create_week_match', () => ['2026-12-07']],
   ['log_change', () => [null, 'x', null, null]],
   ['queue_message', () => [s.match, 'match_result']],
@@ -135,14 +135,6 @@ test('모든 테이블에 RLS가 켜져 있다', async () => {
   const { rows } = await db.admin(
     `select relname from pg_class where relnamespace='public'::regnamespace and relkind='r' and not relrowsecurity`);
   expect(rows).toEqual([]);
-});
-
-test('service_role은 최초 승인을 할 수 있다', async () => {
-  const other = await createDb();
-  const p = await other.member('P', 'pending');
-  await other.as(null, (q) => q('select bootstrap_member($1)', [p]), 'service_role');
-  expect((await other.one('select status from members')).status).toBe('active');
-  await other.close();
 });
 
 test('나중에 만든 함수도 anon이 바로 실행할 수 없다', async () => {

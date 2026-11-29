@@ -4,9 +4,9 @@ let db: Db;
 let a: string, b: string, c: string;
 beforeEach(async () => {
   db = await createDb();
-  a = await db.member('A');
+  a = await db.member('A', 'active', true);
   b = await db.member('B');
-  c = await db.member('C');
+  c = await db.member('C', 'active', true);
 });
 afterEach(() => db.close());
 
@@ -157,7 +157,7 @@ test('22:30에 시작하면 다음 날 00:30에 끝난다', async () => {
   expect((row.ends_at as Date).toISOString()).toBe('2026-11-30T15:30:00.000Z');
 });
 
-test('회원이 이번 주 경기를 직접 만든다', async () => {
+test('관리자가 이번 주 경기를 직접 만든다', async () => {
   const id = await db.rpc(a, 'ensure_this_week_match');
   const row = await db.one(
     `select week_start=(date_trunc('week', now() at time zone 'Asia/Seoul'))::date ok from matches where id=$1`, [id]);

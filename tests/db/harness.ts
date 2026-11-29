@@ -52,9 +52,9 @@ export class Db {
     return id;
   }
 
-  async member(name: string, status = 'active'): Promise<string> {
+  async member(name: string, status = 'active', admin = false): Promise<string> {
     const id = await this.user();
-    await this.admin('insert into members(id,name,status) values ($1,$2,$3)', [id, name, status]);
+    await this.admin('insert into members(id,name,status,is_admin) values ($1,$2,$3,$4)', [id, name, status, admin]);
     return id;
   }
 

@@ -27,10 +27,3 @@ export async function userClient() {
 export function publicClient() {
   return createClient(url(), anonKey(), { auth: { persistSession: false, autoRefreshToken: false } });
 }
-
-/** 최초 회원 승인에만 쓴다. RLS를 적용받지 않으므로 다른 곳에서 쓰지 않는다. */
-export function adminClient() {
-  return createClient(url(), process.env.SUPABASE_SERVICE_ROLE_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}

@@ -52,8 +52,6 @@ grant execute on function
   public.remove_last_quarter(uuid, int)
 to authenticated;
 
-grant execute on function public.bootstrap_member(uuid) to service_role;
-
 -- 비로그인 조회용 view. 소유자 권한으로 읽으므로 공개할 컬럼만 적는다.
 create view public.public_matches as
 select

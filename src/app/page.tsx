@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 const TODO: Record<MatchStatus, string> = {
   voting: '참석 투표하기',
   confirmed: '매칭 정보 보기',
-  playing: '점수 입력하기',
+  playing: '경기 보기',
   finished: '결과 보기',
   cancelled: '자세히 보기',
 };
@@ -44,12 +44,12 @@ export default async function Home() {
           <p className="mt-1 text-muted">{formatKst(m.startsAt, m.endsAt)}</p>
           {m.venueName ? <p className="text-muted">{m.venueName}</p> : null}
           <ButtonLink href={`/matches/${m.id}`} variant="primary" size="large" block className="mt-5">
-            {isMember ? TODO[m.status] : '경기 보기'}
+            {viewer.member?.is_admin && m.status === 'playing' ? '점수 입력하기' : isMember ? TODO[m.status] : '경기 보기'}
           </ButtonLink>
         </article>
       ))}
       {!open.length ? <p className="mb-4 rounded-card bg-surface p-5">예정된 경기가 없어요. 투표는 월요일 오전 11시에 열려요.</p> : null}
-      {isMember && !hasThisWeek ? (
+      {viewer.member?.is_admin && !hasThisWeek ? (
         <ConfirmButton label="이번 주 투표 열기" question="이번 주 경기를 만들고 투표를 열까요?" action={ensureThisWeekMatch} />
       ) : null}
       <h2 className="mt-8 mb-3 px-1 text-xl font-bold">지난 경기</h2>

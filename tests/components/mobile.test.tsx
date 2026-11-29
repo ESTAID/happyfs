@@ -54,15 +54,20 @@ describe('Tabs', () => {
 describe('상단과 하단 바', () => {
   test('하단 탭은 지금 화면을 표시한다', () => {
     path.value = '/members';
-    render(<BottomNav />);
+    render(<BottomNav isAdmin />);
     expect(screen.getByRole('link', { name: '회원' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: '홈' })).not.toHaveAttribute('aria-current');
   });
   test('경기 상세에서는 하단 탭 대신 뒤로 가기를 둔다', () => {
     path.value = '/matches/1';
-    render(<><TopBar signedIn /><BottomNav /></>);
+    render(<><TopBar signedIn /><BottomNav isAdmin /></>);
     expect(screen.getByRole('link', { name: '뒤로' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('link', { name: '회원' })).not.toBeInTheDocument();
+  });
+  test('뷰어의 하단 탭에는 회원 관리가 없다', () => {
+    path.value = '/';
+    render(<BottomNav isAdmin={false} />);
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['홈', '설정']);
   });
   test('로그인하지 않은 사람에게 로그인 링크를 보여 준다', () => {
     path.value = '/';

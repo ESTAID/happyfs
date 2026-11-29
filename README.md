@@ -30,7 +30,7 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 
 1. 프로젝트를 만들고 `pnpm exec supabase login`, `pnpm exec supabase link`, `pnpm exec supabase db push`로 migration을 적용한다.
 2. SQL Editor에서 `select jobname, schedule from cron.job;`을 실행해 `open-weekly-vote`와 `0 2 * * 1`을 확인한다.
-3. Project Settings의 API 화면에서 URL, anon key, service_role key를 확인한다. service_role key는 서버 환경 변수에만 넣는다.
+3. Project Settings의 API 화면에서 URL과 anon key를 확인한다. service_role key는 쓰지 않는다.
 
 ### 2. 카카오 앱
 
@@ -56,8 +56,6 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 | `NEXT_PUBLIC_SITE_URL` | 배포 주소 |
 | `NEXT_PUBLIC_KAKAO_JS_KEY` | 카카오 JavaScript 키 |
 | `KAKAO_REST_API_KEY` | 카카오 REST API 키 (서버 전용, 구장 검색) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase 값 (서버 전용) |
-| `BOOTSTRAP_CODE` | 첫 회원 승인에 쓸 긴 임의 문자열 |
 | `CRON_SECRET` | DB 멈춤 방지 요청에 쓸 긴 임의 문자열 |
 
 `vercel.json`의 cron이 하루 한 번 `/api/keepalive`를 부른다.
@@ -73,9 +71,17 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 - `select * from cron.job;`에 월요일 예약이 있는 것
 - 카카오톡 공유와 채팅방 미리보기
 
-### 4. 첫 회원
+### 4. 첫 관리자
 
-카카오로 로그인해 이름을 적고 `/join`에서 초기 코드를 입력한다. 승인된 뒤에는 `/members`에서 다른 회원을 승인한다. 첫 회원은 관리자가 된다. 다른 회원을 관리자로 지정하는 것도 `/members`에서 한다. 첫 회원이 생기면 초기 코드는 동작하지 않으므로 `BOOTSTRAP_CODE`를 지워도 된다.
+앱에는 첫 관리자를 만드는 화면이 없다. 본인이 카카오로 로그인해 이름을 적은 뒤 Supabase의 SQL Editor에서 한 번 실행한다.
+
+```sql
+update public.members set status = 'active', is_admin = true where id = (
+  select id from public.members where name = '<내 이름>' and status = 'pending'
+);
+```
+
+같은 이름의 가입 대기자가 둘 이상이면 오류가 나고 아무도 바뀌지 않는다. 이후에는 관리자가 회원 화면에서 가입을 승인하고 다른 관리자를 지정한다.
 
 설정 화면에서 요일, 시각, 정원을 실제 값으로 바꾼다.
 

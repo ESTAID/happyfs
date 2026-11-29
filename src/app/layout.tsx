@@ -18,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <TopBar signedIn={Boolean(viewer.userId)} />
         <main className="mx-auto max-w-[30rem] px-4 pb-8">{children}</main>
-        {viewer.member?.status === 'active' ? <BottomNav /> : null}
+        {viewer.member?.status === 'active' ? <BottomNav isAdmin={viewer.member.is_admin} /> : null}
       </body>
     </html>
   );
