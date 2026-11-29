@@ -50,6 +50,7 @@ test('회원이 비활성 회원을 다시 활성으로 바꾼다', async () => 
 
 test('마지막 활성 회원은 비활성으로 바꿀 수 없다', async () => {
   const a = await db.member('A');
+  await db.admin('update members set is_admin=true');
   await expect(db.rpc(a, 'set_member_active', a, false)).rejects.toMatchObject({ code: 'P0001' });
 });
 

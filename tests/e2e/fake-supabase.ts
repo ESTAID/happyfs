@@ -67,7 +67,7 @@ async function rpc(db: Db, who: string | null, name: string, args: Record<string
 
 /** 카카오 로그인 화면 대신 누구로 들어갈지 고른다. */
 async function loginPage(db: Db, redirectTo: string): Promise<string> {
-  const { rows } = await db.admin('select id,name,status from members order by created_at,name');
+  const { rows } = await db.admin(`select id,name,case when is_admin then '관리자' else status end status from members order by created_at,name`);
   const people = [...rows, { id: await db.user(), name: '새로 가입하는 사람', status: '' }];
   const links = people.map((p) => {
     const url = new URL(redirectTo);

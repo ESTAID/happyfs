@@ -46,6 +46,7 @@ async function noSideScroll(page: Page) {
 
 test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 남긴다', async ({ browser }, info) => {
   const a = await db.member('김하나');
+  await db.admin('update members set is_admin=true where id=$1', [a]);
   const b = await db.member('이두리');
   const c = await db.member('박세찬');
   const pageA = await login(browser, a);
@@ -63,6 +64,11 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
     await page.getByRole('button', { name: choice, exact: true }).click();
     await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
   }
+
+  // 일반 회원에게는 확정과 취소 버튼이 없다.
+  await expect(pageC.getByText('매칭은 관리자가 확정해요')).toBeVisible();
+  await expect(pageC.getByRole('button', { name: '매칭 확정하기' })).toHaveCount(0);
+  await expect(pageC.getByRole('button', { name: '경기 취소' })).toHaveCount(0);
 
   await pageA.reload();
   await pageA.getByRole('button', { name: '용병 추가' }).click();
@@ -204,6 +210,7 @@ test('글꼴은 쓰는 글자만 받아 1MB를 넘지 않는다', async ({ page 
 
 test('작은 휴대폰에서도 점수와 인원을 누를 수 있다', async ({ browser }, info) => {
   const id = await db.member('작은화면');
+  await db.admin('update members set is_admin=true where id=$1', [id]);
   const match = await db.match({ week_start: '2030-01-07', starts_at: '2030-01-13T09:00:00Z', ends_at: '2030-01-13T11:00:00Z' });
   await db.rpc(id, 'save_match_info', match, '아주긴이름의상대풋살팀', '2030-01-13T09:00:00Z', '구장', '주소', '', null);
   await db.rpc(id, 'start_match', match);

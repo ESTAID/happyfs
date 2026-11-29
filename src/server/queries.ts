@@ -5,13 +5,14 @@ import type { Actual, Choice, PublicMatch, Quarter } from '@/lib/match';
 
 export interface Viewer {
   userId: string | null;
-  member: { id: string; name: string; status: 'pending' | 'active' | 'inactive' } | null;
+  member: MemberRow | null;
 }
 
 export interface MemberRow {
   id: string;
   name: string;
   status: 'pending' | 'active' | 'inactive';
+  is_admin: boolean;
 }
 
 /** 조회에 실패했을 때 빈 화면을 정상처럼 보여 주지 않도록 오류를 던진다. */
@@ -24,7 +25,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const supabase = await userClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return { userId: null, member: null };
-  const [member] = rows<MemberRow>(await supabase.from('members').select('id,name,status').eq('id', data.user.id));
+  const [member] = rows<MemberRow>(await supabase.from('members').select('id,name,status,is_admin').eq('id', data.user.id));
   return { userId: data.user.id, member: member ?? null };
 });
 
@@ -101,7 +102,7 @@ export async function getLineup(matchId: string): Promise<string[]> {
 
 export async function listMembers(): Promise<MemberRow[]> {
   const supabase = await userClient();
-  return rows<MemberRow>(await supabase.from('members').select('id,name,status').order('name'));
+  return rows<MemberRow>(await supabase.from('members').select('id,name,status,is_admin').order('name'));
 }
 
 export interface Settings {
@@ -167,7 +168,7 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
   const id = match.id;
   const [own, members, votes, rosters, parts, guests, quarters, opponents, venues, log, votelog, seats] = await Promise.all([
     supabase.from('matches').select('capacity').eq('id', id),
-    supabase.from('members').select('id,name,status').order('name'),
+    supabase.from('members').select('id,name,status,is_admin').order('name'),
     supabase.from('votes').select('member_id,choice').eq('match_id', id),
     supabase.from('match_rosters').select('member_id,vote,assignment').eq('match_id', id),
     supabase.from('participations').select('member_id,actual').eq('match_id', id),

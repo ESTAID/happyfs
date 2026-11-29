@@ -2,7 +2,9 @@ create table public.members (
   id uuid primary key references auth.users(id) on delete restrict,
   name text not null check (char_length(btrim(name)) between 1 and 20),
   status text not null default 'pending' check (status in ('pending', 'active', 'inactive')),
-  created_at timestamptz not null default now()
+  is_admin boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (not is_admin or status = 'active')
 );
 
 create table public.settings (

@@ -47,7 +47,7 @@ export default async function MatchPage({ params }: Props) {
       </header>
       {started ? <ResultPanel match={match} quarters={quarters} lineup={lineup} /> : null}
       <Place match={match} />
-      {viewer.member?.status === 'active' ? <MemberArea match={match} meId={viewer.member.id} /> : null}
+      {viewer.member?.status === 'active' ? <MemberArea match={match} meId={viewer.member.id} isAdmin={viewer.member.is_admin} /> : null}
       {kind ? (
         <ShareButton message={messageFor(kind, match, quarters, shareUrl(origin(), match))} jsKey={process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? ''} />
       ) : null}
@@ -82,7 +82,7 @@ function Place({ match }: { match: PublicMatch }) {
   );
 }
 
-async function MemberArea({ match, meId }: { match: PublicMatch; meId: string }) {
+async function MemberArea({ match, meId, isAdmin }: { match: PublicMatch; meId: string; isAdmin: boolean }) {
   const data = await getMemberMatch(match);
   const started = match.status === 'playing' || match.status === 'finished';
   return (
@@ -127,10 +127,11 @@ async function MemberArea({ match, meId }: { match: PublicMatch; meId: string })
       ) : null}
       <Section>
         {match.status !== 'voting' && match.status !== 'cancelled' ? <MatchEdit match={match} opponents={data.opponents} venues={data.venues} /> : null}
-        <StatusRows matchId={match.id} status={match.status} />
+        <StatusRows matchId={match.id} status={match.status} isAdmin={isAdmin} />
         <HistoryPanel log={data.log} />
       </Section>
-      {match.status === 'voting' ? (
+      {match.status === 'voting' && !isAdmin ? <p className="mb-3 text-center text-muted">매칭은 관리자가 확정해요</p> : null}
+      {match.status === 'voting' && isAdmin ? (
         <BottomAction><MatchConfirm match={match} opponents={data.opponents} venues={data.venues} /></BottomAction>
       ) : null}
       {match.status === 'confirmed' || match.status === 'playing' ? (

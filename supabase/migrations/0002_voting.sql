@@ -12,6 +12,14 @@ begin
   return auth.uid();
 end $$;
 
+create function public.assert_admin() returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.members where id = auth.uid() and status = 'active' and is_admin) then
+    raise exception '관리자만 할 수 있어요' using errcode = '42501';
+  end if;
+end $$;
+
 create function public.fail(p_message text) returns void
 language plpgsql set search_path = '' as $$
 begin
@@ -72,7 +80,7 @@ begin
   if exists (select 1 from public.members where status = 'active') then
     perform public.fail('이미 회원이 있어요. 기존 회원에게 승인을 요청해 주세요');
   end if;
-  update public.members set status = 'active' where id = p_id and status = 'pending';
+  update public.members set status = 'active', is_admin = true where id = p_id and status = 'pending';
   if not found then
     perform public.fail('가입 대기 중인 사람이 아니에요');
   end if;
@@ -94,11 +102,13 @@ end $$;
 
 create function public.set_member_active(p_id uuid, p_active boolean) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_status text;
+declare
+  v_status text;
+  v_admin boolean;
 begin
   lock table public.members in share row exclusive mode;
   perform public.assert_member();
-  select status into v_status from public.members where id = p_id;
+  select status, is_admin into v_status, v_admin from public.members where id = p_id;
   if v_status is null or v_status = 'pending' then
     perform public.fail('승인된 적이 있는 회원이 아니에요');
   end if;
@@ -108,9 +118,33 @@ begin
   if not p_active and (select count(*) from public.members where status = 'active' and id <> p_id) = 0 then
     perform public.fail('마지막 회원은 비활성화할 수 없어요');
   end if;
-  update public.members set status = case when p_active then 'active' else 'inactive' end where id = p_id;
+  if v_admin and not p_active then
+    perform public.assert_admin();
+    if not exists (select 1 from public.members where is_admin and id <> p_id) then
+      perform public.fail('마지막 관리자는 비활성화할 수 없어요');
+    end if;
+  end if;
+  -- 비활성화하면 관리자 권한도 없앤다. 일반 회원이 다시 활성화해도 권한은 돌아오지 않는다.
+  update public.members
+  set status = case when p_active then 'active' else 'inactive' end, is_admin = is_admin and p_active
+  where id = p_id;
   perform public.log_change(null, 'set_member_active',
     jsonb_build_object('id', p_id, 'status', v_status), jsonb_build_object('id', p_id, 'active', p_active));
+end $$;
+
+create function public.set_member_admin(p_id uuid, p_admin boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  lock table public.members in share row exclusive mode;
+  perform public.assert_admin();
+  if p_admin is null or not exists (select 1 from public.members where id = p_id and status = 'active') then
+    perform public.fail('활동 중인 회원만 관리자로 지정하거나 해제할 수 있어요');
+  end if;
+  if not p_admin and not exists (select 1 from public.members where is_admin and id <> p_id) then
+    perform public.fail('관리자는 한 명 이상 있어야 해요');
+  end if;
+  update public.members set is_admin = p_admin where id = p_id;
+  perform public.log_change(null, 'set_member_admin', null, jsonb_build_object('id', p_id, 'admin', p_admin));
 end $$;
 
 create function public.update_settings(p_weekday int, p_start time, p_capacity int) returns void

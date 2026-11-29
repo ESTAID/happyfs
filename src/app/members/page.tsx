@@ -19,14 +19,14 @@ export default async function MembersPage() {
         {by('pending').map((m) => (
           <div key={m.id} className={row}>
             <span className="min-w-0">{m.name}</span>
-            <ConfirmButton label="승인" question={`${m.name} 님을 승인할까요? 모든 기록을 수정할 수 있게 돼요.`} tone="primary" trigger="small"
+            <ConfirmButton label="승인" question={`${m.name} 님을 승인할까요? 투표하고 점수를 입력할 수 있게 돼요.`} tone="primary" trigger="small"
               action={approveMember.bind(null, m.id)} />
           </div>
         ))}
         {!by('pending').length ? <p className="text-muted">기다리는 사람이 없어요.</p> : null}
       </Section>
       <Section title={`회원 ${by('active').length}명`}>
-        {by('active').map((m) => <MemberRowSheet key={m.id} id={m.id} name={m.name} />)}
+        {by('active').map((m) => <MemberRowSheet key={m.id} id={m.id} name={m.name} isAdmin={m.is_admin} viewerIsAdmin={member.is_admin} />)}
       </Section>
       {by('inactive').length ? (
         <Section title={`비활성 ${by('inactive').length}명`}>

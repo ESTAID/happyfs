@@ -47,6 +47,10 @@ declare
 begin
   perform public.assert_member();
   m := public.lock_match(p_match, array['voting', 'confirmed', 'playing', 'finished']);
+  -- 투표 중에 저장하면 매칭 확정이다. 확정한 뒤의 수정은 모든 회원이 할 수 있다.
+  if m.status = 'voting' then
+    perform public.assert_admin();
+  end if;
   if coalesce(btrim(p_opponent), '') = '' or coalesce(btrim(p_venue), '') = '' then
     perform public.fail('상대 팀과 구장 이름을 입력해 주세요');
   end if;
@@ -127,6 +131,7 @@ language plpgsql security definer set search_path = '' as $$
 declare m public.matches;
 begin
   perform public.assert_member();
+  perform public.assert_admin();
   m := public.lock_match(p_match, array['voting', 'confirmed', 'playing']);
   if m.status is distinct from p_expected then
     perform public.fail('다른 회원이 먼저 상태를 바꿨어요. 화면을 새로고침해 주세요');
@@ -146,6 +151,10 @@ begin
   m := public.lock_match(p_match, array['confirmed', 'playing', 'finished', 'cancelled']);
   if m.status is distinct from p_expected then
     perform public.fail('다른 회원이 먼저 상태를 바꿨어요. 화면을 새로고침해 주세요');
+  end if;
+  -- 확정과 취소를 되돌리는 것도 관리자만 한다.
+  if m.status in ('confirmed', 'cancelled') then
+    perform public.assert_admin();
   end if;
   v_to := case m.status
     when 'confirmed' then 'voting'

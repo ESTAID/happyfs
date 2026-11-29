@@ -32,6 +32,7 @@ grant execute on function
   public.approve_member(uuid),
   public.rename_member(uuid, text),
   public.set_member_active(uuid, boolean),
+  public.set_member_admin(uuid, boolean),
   public.update_settings(int, time, int),
   public.ensure_this_week_match(),
   public.cast_vote(uuid, text),

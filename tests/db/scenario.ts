@@ -12,7 +12,7 @@ export interface Scenario {
 
 const INFO = ['상대팀', '2026-12-06T09:00:00Z', '풋살파크 2구장', '서울시 주소', '', null];
 
-/** 값이 null이면 투표하지 않은 회원이다. 첫 회원이 모든 작업을 한다. */
+/** 값이 null이면 투표하지 않은 회원이다. 첫 회원이 관리자이고 모든 작업을 한다. */
 export async function votedMatch(
   db: Db,
   { votes, capacity = 12 }: { votes: Record<string, string | null>; capacity?: number },
@@ -29,6 +29,7 @@ export async function votedMatch(
     ]);
   }
   const actor = Object.values(ids)[0]!;
+  await db.admin('update members set is_admin=true where id=$1', [actor]);
   const rpc = (name: string, ...args: unknown[]) => db.rpc(actor, name, ...args);
   return {
     match,

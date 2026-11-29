@@ -76,6 +76,10 @@ export async function setMemberActive(id: string, active: boolean) {
   return callRpc('set_member_active', { p_id: id, p_active: active });
 }
 
+export async function setMemberAdmin(id: string, admin: boolean) {
+  return callRpc('set_member_admin', { p_id: id, p_admin: admin });
+}
+
 export async function updateSettings(formData: FormData): Promise<ActionResult> {
   const form = readSettingsForm(formData);
   return form.ok ? callRpc('update_settings', form.value) : form;
