@@ -1,0 +1,155 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import type { Server } from 'node:http';
+import type { Db } from '../db/harness';
+import { sessionCookie, startFakeSupabase } from './fake-supabase';
+
+let db: Db;
+let server: Server;
+test.beforeAll(async () => {
+  ({ db, server } = await startFakeSupabase());
+});
+test.afterAll(async () => {
+  server.close();
+  await db.close();
+});
+
+async function login(browser: Browser, id: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addCookies([sessionCookie(id)]);
+  return context.newPage();
+}
+
+async function confirm(page: Page, label: string) {
+  await page.getByRole('button', { name: label, exact: true }).click();
+  await page.getByRole('button', { name: `네, ${label}`, exact: true }).click();
+}
+
+async function noSideScroll(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+}
+
+test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 남긴다', async ({ browser }, info) => {
+  const a = await db.member('김하나');
+  const b = await db.member('이두리');
+  const c = await db.member('박세찬');
+  const pageA = await login(browser, a);
+  const pageB = await login(browser, b);
+  const pageC = await login(browser, c);
+
+  await pageA.goto('/');
+  await confirm(pageA, '이번 주 투표 열기');
+  await pageA.getByRole('link', { name: '참석 투표하기' }).click();
+  await expect(pageA.getByRole('heading', { name: '참석 투표' })).toBeVisible();
+  const url = pageA.url();
+
+  for (const [page, choice] of [[pageA, '참석'], [pageB, '불참'], [pageC, '늦참']] as const) {
+    await page.goto(url);
+    await page.getByRole('button', { name: choice, exact: true }).click();
+    await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
+
+  await pageA.reload();
+  await pageA.getByLabel('용병 이름').fill('비밀용병');
+  await pageA.getByRole('button', { name: '용병 추가' }).click();
+  await expect(pageA.getByRole('list', { name: '확정' })).toContainText('비밀용병');
+  await pageA.screenshot({ path: info.outputPath('voting.png'), fullPage: true });
+  await noSideScroll(pageA);
+
+  await pageA.getByLabel('상대 팀').fill('한강FS');
+  await pageA.getByLabel('구장').fill('풋살파크 2구장');
+  await pageA.getByLabel('주소').fill('서울시 주소 1');
+  await pageA.getByRole('button', { name: '매칭 확정하고 투표 닫기' }).click();
+  await expect(pageA.getByRole('heading', { name: 'happyfs vs 한강FS' })).toBeVisible();
+  await expect(pageA.getByText('참석 예정 3명 (용병 1명 포함)')).toBeVisible();
+
+  // 투표 화면을 열어 둔 회원이 뒤늦게 눌러도 바뀌지 않는다.
+  await pageB.getByRole('button', { name: '참석', exact: true }).click();
+  await expect.poll(async () => (await db.one('select choice from votes where member_id=$1', [b])).choice).toBe('absent');
+
+  await confirm(pageA, '경기 시작');
+  await pageA.getByRole('button', { name: '이두리 참석' }).click();
+  await expect(pageA.getByRole('button', { name: '이두리 참석' })).toHaveAttribute('aria-pressed', 'true');
+
+  await pageC.goto(url);
+  await pageA.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }).click();
+  await expect(pageA.locator('output').first()).toHaveText('1');
+  // 오래된 점수를 보고 누른 회원에게 알리고 최신 점수를 보여 준다.
+  await pageC.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }).click();
+  await expect(pageC.getByRole('alert').first()).toHaveText('다른 회원이 먼저 수정했어요');
+  await expect(pageC.locator('output').first()).toHaveText('1');
+  await pageC.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }).click();
+  await expect(pageC.locator('output').first()).toHaveText('2');
+  await pageC.getByRole('button', { name: '1쿼터 한강FS 1점 더하기' }).click();
+  await expect(pageC.locator('output').nth(1)).toHaveText('1');
+  await pageC.screenshot({ path: info.outputPath('playing.png'), fullPage: true });
+  await noSideScroll(pageC);
+
+  await confirm(pageC, '경기 종료');
+  await expect(pageC.getByText('경기 종료', { exact: true }).first()).toBeVisible();
+
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const guest = await context.newPage();
+  await guest.goto(url);
+  await expect(guest.getByText('승', { exact: true })).toBeVisible();
+  await expect(guest.getByRole('list', { name: '출전 명단' })).toContainText('이두리');
+  await expect(guest.getByRole('list', { name: '출전 명단' })).toContainText('용병 1명');
+  const html = await guest.content();
+  for (const secret of ['비밀용병', '투표: ', '변경 이력', '인원 조정']) expect(html).not.toContain(secret);
+  expect(await guest.getAttribute('meta[property="og:title"]', 'content')).toBe('happyfs 2:1 한강FS');
+  const image = await guest.getAttribute('meta[property="og:image"]', 'content');
+  const response = await guest.request.get(image!);
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toBe('image/png');
+  await guest.screenshot({ path: info.outputPath('public.png'), fullPage: true });
+  await guest.goto('/');
+  await expect(guest.getByText('2 : 1')).toBeVisible();
+  await guest.screenshot({ path: info.outputPath('home.png'), fullPage: true });
+
+  expect(await db.one(
+    `select r.vote, p.actual from match_rosters r join participations p using (match_id, member_id) where member_id=$1`, [b],
+  )).toEqual({ vote: 'absent', actual: 'present' });
+  expect((await db.admin('select kind,status from outbox order by kind')).rows).toEqual([
+    { kind: 'match_confirmed', status: 'pending' },
+    { kind: 'match_result', status: 'pending' },
+    { kind: 'vote_open', status: 'pending' },
+  ]);
+});
+
+test('가입 대기 회원은 승인을 받기 전까지 기록을 고칠 수 없다', async ({ browser }) => {
+  const admin = await db.member('승인자');
+  const id = await db.user();
+  const page = await login(browser, id);
+  await page.goto('/join');
+  await page.getByLabel('이름').fill('최가입');
+  await page.getByRole('button', { name: '가입 신청' }).click();
+  await expect(page.getByRole('heading', { name: '승인을 기다리고 있어요' })).toBeVisible();
+  await page.goto('/members');
+  await expect(page).toHaveURL(/\/login/);
+
+  const adminPage = await login(browser, admin);
+  await adminPage.goto('/members');
+  await confirm(adminPage, '승인');
+  await expect(adminPage.getByText('기다리는 사람이 없어요.')).toBeVisible();
+  await page.goto('/members');
+  await expect(page.getByRole('heading', { name: '회원', exact: true })).toBeVisible();
+});
+
+test('설정을 바꾸고 320px에서도 가로로 밀리지 않는다', async ({ browser }) => {
+  const id = await db.member('설정자');
+  const page = await login(browser, id);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/settings');
+  await page.getByLabel('정원 (용병 포함)').fill('10');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect.poll(async () => (await db.one('select capacity from settings')).capacity).toBe(10);
+  for (const path of ['/', '/settings', '/members', '/login']) {
+    await page.goto(path);
+    await noSideScroll(page);
+  }
+});
+
+test('없는 경기는 404다', async ({ page }) => {
+  for (const id of ['none', '00000000-0000-0000-0000-000000000000']) {
+    expect((await page.goto(`/matches/${id}`))?.status()).toBe(404);
+  }
+});

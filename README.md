@@ -1,0 +1,95 @@
+# happyfs
+
+풋살 동호회 happyfs의 참석 투표와 경기 기록 웹.
+
+월요일 11:00 투표 열림 → 참석·늦참·불참 투표 → 매칭 정보 입력(투표 자동 마감) → 경기 시작과 인원 조정 → 쿼터별 점수 → 경기 종료
+
+설계는 [docs/superpowers/specs](docs/superpowers/specs), 구현 계획은 [docs/superpowers/plans](docs/superpowers/plans)에 있다.
+
+## 개발
+
+Node 22.21.1, pnpm 10.33.2를 쓴다.
+
+```bash
+pnpm install
+```
+
+`.env.example`을 `.env.local`로 복사해 값을 채운다.
+
+| 명령 | 확인하는 것 |
+|---|---|
+| `pnpm test` | DB 함수와 RLS(PGlite), 문구, 화면 부품, OG 이미지 |
+| `pnpm e2e` | 투표부터 결과까지 전체 흐름. Chromium이 없으면 `E2E_CHANNEL=chrome pnpm e2e` |
+| `pnpm typecheck`, `pnpm lint`, `pnpm build` | 타입, 코드 규칙, 빌드 |
+
+E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서버를 두고 실행한다. 실제 Supabase Auth, PostgREST, pg_cron은 시험하지 않는다.
+
+## 배포
+
+### 1. Supabase
+
+1. 프로젝트를 만들고 `pnpm exec supabase login`, `pnpm exec supabase link`, `pnpm exec supabase db push`로 migration을 적용한다.
+2. SQL Editor에서 `select jobname, schedule from cron.job;`을 실행해 `open-weekly-vote`와 `0 2 * * 1`을 확인한다.
+3. Project Settings의 API 화면에서 URL, anon key, service_role key를 확인한다. service_role key는 서버 환경 변수에만 넣는다.
+
+### 2. 카카오 앱
+
+1. [카카오 개발자 사이트](https://developers.kakao.com)에서 앱을 만든다.
+2. 카카오 로그인을 켜고 Redirect URI에 `https://<프로젝트 ref>.supabase.co/auth/v1/callback`을 등록한다.
+3. 동의항목에서 닉네임을 켠다. 이메일은 받지 않는다.
+4. JavaScript 키의 SDK 도메인과 카카오톡 공유에 쓸 웹 도메인에 배포 주소를 등록한다.
+5. Supabase의 Authentication → Providers → Kakao에 REST API 키와 Client Secret을 넣고 **Allow users without an email**을 켠다.
+6. Supabase의 URL Configuration에 Site URL과 `<배포 주소>/auth/callback`을 등록한다.
+
+이메일 동의 없이 로그인되는지 가장 먼저 확인한다. 동의항목 오류가 나면 카카오 앱을 개인 개발자 비즈 앱으로 전환해 본다.
+
+### 3. Vercel
+
+저장소를 연결하고 환경 변수를 넣는다.
+
+| 이름 | 값 |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase 값 |
+| `NEXT_PUBLIC_SITE_URL` | 배포 주소 |
+| `NEXT_PUBLIC_KAKAO_JS_KEY` | 카카오 JavaScript 키 |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase 값 (서버 전용) |
+| `BOOTSTRAP_CODE` | 첫 회원 승인에 쓸 긴 임의 문자열 |
+| `CRON_SECRET` | DB 멈춤 방지 요청에 쓸 긴 임의 문자열 |
+
+`vercel.json`의 cron이 하루 한 번 `/api/keepalive`를 부른다.
+
+### 4. 첫 회원
+
+카카오로 로그인해 이름을 적고 `/join`에서 초기 코드를 입력한다. 승인된 뒤에는 `/members`에서 다른 회원을 승인한다. 첫 회원이 생기면 초기 코드는 동작하지 않으므로 `BOOTSTRAP_CODE`를 지워도 된다.
+
+설정 화면에서 요일, 시각, 정원을 실제 값으로 바꾼다.
+
+## 카카오톡 봇 연결
+
+지금은 공유 버튼만 동작한다. 봇을 연결할 위치는 주석으로 남겨 두었다.
+
+- `src/server/actions.ts`: 매칭 완료, 경기 결과
+- `supabase/migrations/0005_cron.sql`: 월요일 투표 알림
+- `src/lib/notify.ts`: 보내는 함수
+
+`outbox`에는 봇을 연결하기 전의 기록도 `pending`으로 남아 있다. 봇을 켤 때는 켠 시각 이후에 만들어진 것만 보낸다.
+
+## 백업
+
+무료 프로젝트는 자동 백업을 기대하지 않고 주 1회 직접 받는다. `pg_dump`(서버와 같은 주 버전 이상)가 필요하다.
+
+```bash
+SUPABASE_DB_URL='<접속 문자열>' scripts/backup.sh ~/Backups
+```
+
+복원은 비어 있는 새 프로젝트에 `pg_restore`로 한다. 백업에는 회원 이름과 로그인 정보가 들어 있으므로 저장소에 올리지 않는다.
+
+## 저장소를 공개하기 전
+
+커밋 이력도 모두 공개된다. 키와 실제 회원 명단이 커밋된 적이 없는지 먼저 확인한다.
+
+```bash
+git log --all -p | grep -nE 'eyJ[A-Za-z0-9_-]{20,}|sb_secret_|service_role.{0,5}=.{10,}|postgresql://[^ ]+:[^ ]+@'
+```
+
+커밋 작성자의 이메일도 공개된다.
