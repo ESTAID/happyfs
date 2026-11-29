@@ -3,7 +3,7 @@ import { createDb, type Db } from '../db/harness';
 
 // 로컬 Supabase 없이 화면을 시험하기 위한 서버다. 앱이 쓰는 PostgREST, Auth 요청만 처리하고
 // SQL은 실제 migration을 올린 PGlite에서 요청한 사람의 역할로 실행한다.
-export const PORT = 54329;
+export const PORT = Number(process.env.FAKE_SUPABASE_PORT ?? 54329);
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const token = (id: string) =>
@@ -12,12 +12,13 @@ const user = (id: string) => ({
   id, aud: 'authenticated', role: 'authenticated', email: '', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString(),
 });
 
+const session = (id: string) => ({
+  access_token: token(id), refresh_token: `fake-${id}`, token_type: 'bearer', expires_in: 3600,
+  expires_at: Math.floor(Date.now() / 1000) + 3600, user: user(id),
+});
+
 export function sessionCookie(id: string) {
-  const session = {
-    access_token: token(id), refresh_token: 'fake', token_type: 'bearer', expires_in: 3600,
-    expires_at: Math.floor(Date.now() / 1000) + 3600, user: user(id),
-  };
-  return { name: 'sb-127-auth-token', value: `base64-${encode(session)}`, domain: 'localhost', path: '/' };
+  return { name: 'sb-127-auth-token', value: `base64-${encode(session(id))}`, domain: 'localhost', path: '/' };
 }
 
 function caller(req: IncomingMessage): string | null {
@@ -64,6 +65,19 @@ async function rpc(db: Db, who: string | null, name: string, args: Record<string
   return name === 'seat_assignments' ? result.rows : (result.rows[0]?.[name] ?? null);
 }
 
+/** 카카오 로그인 화면 대신 누구로 들어갈지 고른다. */
+async function loginPage(db: Db, redirectTo: string): Promise<string> {
+  const { rows } = await db.admin('select id,name,status from members order by created_at,name');
+  const people = [...rows, { id: await db.user(), name: '새로 가입하는 사람', status: '' }];
+  const links = people.map((p) => {
+    const url = new URL(redirectTo);
+    url.searchParams.set('code', String(p.id));
+    return `<li><a href="${url}">${p.name} ${p.status}</a></li>`;
+  });
+  return `<!doctype html><meta name="viewport" content="width=device-width"><title>시험용 로그인</title>
+    <body style="font:18px/2.4 sans-serif;padding:24px"><h1>시험용 로그인</h1><p>카카오에 연결하지 않습니다.</p><ul>${links.join('')}</ul>`;
+}
+
 export async function startFakeSupabase(): Promise<{ db: Db; server: Server }> {
   const db = await createDb();
   const server = createServer(async (req, res) => {
@@ -73,6 +87,18 @@ export async function startFakeSupabase(): Promise<{ db: Db; server: Server }> {
     };
     try {
       const who = caller(req);
+      if (url.pathname === '/auth/v1/authorize') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(await loginPage(db, url.searchParams.get('redirect_to')!));
+        return;
+      }
+      if (url.pathname === '/auth/v1/token') {
+        const { auth_code, refresh_token } = (await body(req)) as { auth_code?: string; refresh_token?: string };
+        return send(200, session(auth_code ?? refresh_token!.replace('fake-', '')));
+      }
+      if (url.pathname === '/auth/v1/logout') {
+        res.writeHead(204).end();
+        return;
+      }
       if (url.pathname === '/auth/v1/user') return send(who ? 200 : 401, who ? user(who) : { message: 'no user' });
       const path = url.pathname.replace('/rest/v1/', '');
       if (path.startsWith('rpc/')) return send(200, await rpc(db, who, path.slice(4), await body(req)));

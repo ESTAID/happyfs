@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "happyfs-local", "runtimeExecutable": "node", "runtimeArgs": ["scripts/dev-local.mjs"], "port": 3000 }
+  ]
+}
