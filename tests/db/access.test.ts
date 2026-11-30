@@ -125,11 +125,16 @@ test.each([
   await expect(db.rpc(s.ids.a!, name, ...args())).rejects.toMatchObject({ code: '42501' });
 });
 
-test('anon이 실행할 수 있는 함수가 없다', async () => {
+test('anon은 봇 비밀값을 검사하는 봇 함수만 실행할 수 있다', async () => {
   const { rows } = await db.admin(
-    `select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-     where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute')`);
-  expect(rows).toEqual([]);
+    `select p.proname, p.prosrc like '%assert_bot(p_secret)%' as checks_secret
+     from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute') order by 1`);
+  expect(rows).toEqual([
+    { proname: 'bot_link', checks_secret: true },
+    { proname: 'bot_unvoted', checks_secret: true },
+    { proname: 'bot_vote', checks_secret: true },
+  ]);
 });
 
 test('모든 테이블에 RLS가 켜져 있다', async () => {

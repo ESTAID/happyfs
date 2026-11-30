@@ -57,12 +57,12 @@ describe('뷰어', () => {
     await expect(db.rpc(viewer, name, ...args())).rejects.toMatchObject(denied);
   });
 
-  test('쓰기 RPC는 투표와 가입 신청을 빼고 모두 관리자를 검사한다', async () => {
+  test('쓰기 RPC는 투표, 가입 신청, 봇 연결 코드를 빼고 모두 관리자를 검사한다', async () => {
     const { rows } = await db.admin(
       `select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
        where n.nspname='public' and has_function_privilege('authenticated', p.oid, 'execute')
          and p.provolatile='v' and p.prosrc not like '%assert_admin()%' order by 1`);
-    expect(rows.map((r) => r.proname)).toEqual(['cast_vote', 'request_join']);
+    expect(rows.map((r) => r.proname)).toEqual(['cast_vote', 'issue_bot_link_code', 'request_join']);
   });
 });
 
