@@ -1,15 +1,17 @@
 import { redirect } from 'next/navigation';
 import { ActionForm } from '@/components/action-form';
+import { BotLinkCard } from '@/components/bot-link-card';
 import { StartTimeField } from '@/components/start-time-field';
 import { Button, Field, PageTitle, Section } from '@/components/ui';
 import { signOut, updateSettings } from '@/server/actions';
-import { getSettings, getViewer } from '@/server/queries';
+import { getBotLinked, getSettings, getViewer } from '@/server/queries';
 
 export default async function SettingsPage() {
   const { member } = await getViewer();
   if (member?.status !== 'active') redirect('/login?next=/settings');
   const settings = member.is_admin ? await getSettings() : null;
   if (member.is_admin && !settings) throw new Error('설정을 찾을 수 없어요');
+  const linked = await getBotLinked();
 
   return (
     <>
@@ -21,6 +23,9 @@ export default async function SettingsPage() {
         <Field label="정원 (용병 포함)">{(props) => <input {...props} name="capacity" type="number" inputMode="numeric" min={1} max={100} defaultValue={settings.capacity} />}</Field>
       </ActionForm>
       </Section> : null}
+      <Section title="카카오톡 봇">
+        <BotLinkCard linked={linked} botName={process.env.KAKAO_BOT_NAME || '봇'} />
+      </Section>
       <Section>
         <p className="mb-2 text-muted">{member.name} 님 · {member.is_admin ? '관리자' : '뷰어'}</p>
         <form action={signOut}><Button type="submit" block>로그아웃</Button></form>

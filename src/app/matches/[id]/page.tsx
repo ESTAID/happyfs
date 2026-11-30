@@ -49,7 +49,7 @@ export default async function MatchPage({ params }: Props) {
       <Place match={match} />
       {viewer.member?.status === 'active' ? <MemberArea match={match} meId={viewer.member.id} isAdmin={viewer.member.is_admin} /> : null}
       {kind ? (
-        <ShareButton message={messageFor(kind, match, quarters, shareUrl(origin(), match))} jsKey={process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? ''} />
+        <ShareButton message={messageFor(kind, match, quarters, shareUrl(origin(), match), process.env.KAKAO_BOT_NAME || '봇')} jsKey={process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? ''} />
       ) : null}
       {viewer.member?.status === 'active' ? null : (
         <BottomAction>

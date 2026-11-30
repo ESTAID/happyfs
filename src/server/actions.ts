@@ -75,6 +75,17 @@ export async function ensureThisWeekMatch() {
   return callRpc('ensure_this_week_match');
 }
 
+export async function issueBotLinkCode(): Promise<ActionResult & { code?: string }> {
+  const supabase = await userClient();
+  const { data, error } = await supabase.rpc('issue_bot_link_code');
+  const result = toResult(error);
+  if (!result.ok) {
+    if (result.message === FALLBACK) console.error('rpc issue_bot_link_code failed', error?.code);
+    return result;
+  }
+  return { ok: true, code: data as string };
+}
+
 export async function castVote(match: string, day: number, choice: Choice) {
   return callRpc('cast_vote', { p_match: match, p_day: day, p_choice: choice });
 }

@@ -134,6 +134,14 @@ export async function getSettings(): Promise<Settings | null> {
   return s ? { start: s.start_time.slice(0, 5), capacity: s.capacity } : null;
 }
 
+/** 로그인한 회원이 카카오톡 봇과 연결했는지. */
+export async function getBotLinked(): Promise<boolean> {
+  const supabase = await userClient();
+  const { data, error } = await supabase.rpc('my_bot_link');
+  if (error) throw new Error(`봇 연결 상태를 읽지 못했어요: ${error.code}`);
+  return data === true;
+}
+
 export type Assignment = 'confirmed' | 'waiting' | 'none';
 
 export interface Attendee {

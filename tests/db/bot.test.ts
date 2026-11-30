@@ -3,13 +3,13 @@ import { createDb, type Db } from './harness';
 const SECRET = 's3cret';
 
 let db: Db;
-let a: string, b: string, c: string;
+let a: string, b: string;
 beforeEach(async () => {
   db = await createDb();
   await db.admin(`insert into bot_config(secret_sha256) values (encode(sha256(convert_to($1,'UTF8')),'hex'))`, [SECRET]);
   a = await db.member('A');
   b = await db.member('B');
-  c = await db.member('C');
+  await db.member('C');
 });
 afterEach(() => db.close());
 
@@ -123,8 +123,8 @@ test('내부 함수는 anon과 회원이 직접 부를 수 없다', async () => 
 });
 
 test('미투표자는 응답이 없는 활성 회원이다', async () => {
-  const m = await db.match({ starts_at: null, ends_at: null });
-  const d = await db.member('D', 'inactive');
+  await db.match({ starts_at: null, ends_at: null });
+  await db.member('D', 'inactive');
   await link(a, 'buk_a');
   await link(b, 'buk_b');
   await botVote('buk_a', [2]);
@@ -133,5 +133,4 @@ test('미투표자는 응답이 없는 활성 회원이다', async () => {
     { name: 'B', bot_user_key: 'buk_b' },
     { name: 'C', bot_user_key: null },
   ]);
-  expect(m && d).toBeTruthy();
 });

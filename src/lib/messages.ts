@@ -30,10 +30,10 @@ export function ogText(match: PublicMatch): { title: string; description: string
   }
 }
 
-export function messageFor(kind: Kind, match: PublicMatch, quarters: Quarter[], url: string): Message {
+export function messageFor(kind: Kind, match: PublicMatch, quarters: Quarter[], url: string, botName = '봇'): Message {
   const when = matchWhen(match);
   if (kind === 'vote_open') {
-    return { title: '[happyfs] 이번 주 참석 투표', body: `${when}\n요일마다 참석, 늦참, 불참을 눌러 주세요.`, url };
+    return { title: '[happyfs] 이번 주 참석 투표', body: `${when}\n@${botName} 투표 화 목 처럼 참석할 요일을 보내 주세요. 못 오면 @${botName} 투표 불참.`, url };
   }
   if (kind === 'match_confirmed') {
     const place = match.venueAddress ? `${match.venueName} (${match.venueAddress})` : match.venueName;

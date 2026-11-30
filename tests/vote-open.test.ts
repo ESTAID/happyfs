@@ -27,6 +27,7 @@ beforeEach(() => {
   send.mockReset().mockResolvedValue(undefined);
   vi.stubEnv('CRON_SECRET', 'secret');
   vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://happyfs.example');
+  vi.stubEnv('KAKAO_BOT_NAME', '해피봇');
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -51,7 +52,7 @@ test('이번 주 투표 경기를 찾아 투표 화면 주소와 함께 보낸�
   expect(await res.json()).toEqual({ ok: true, sent: true });
   expect(send).toHaveBeenCalledWith({
     title: '[happyfs] 이번 주 참석 투표',
-    body: '11/30(월)~12/3(목)\n요일마다 참석, 늦참, 불참을 눌러 주세요.',
+    body: '11/30(월)~12/3(목)\n@해피봇 투표 화 목 처럼 참석할 요일을 보내 주세요. 못 오면 @해피봇 투표 불참.',
     url: 'https://happyfs.example/matches/a1c8ac5c-e997-4b71-9261-05b961929916?v=2',
   });
 });

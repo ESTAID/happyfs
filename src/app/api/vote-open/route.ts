@@ -35,7 +35,7 @@ export async function GET(request: Request) {
 
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
   try {
-    await sendToKakaoBot(messageFor('vote_open', match, [], shareUrl(origin, match)));
+    await sendToKakaoBot(messageFor('vote_open', match, [], shareUrl(origin, match), process.env.KAKAO_BOT_NAME || '봇'));
   } catch (error) {
     console.error('vote-open send failed', error instanceof Error ? error.message : error);
     return Response.json({ ok: false }, { status: 502 });

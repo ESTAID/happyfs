@@ -80,7 +80,7 @@ describe('OG', () => {
 describe('카카오톡 글', () => {
   test('투표 알림', () => {
     expect(messageFor('vote_open', voting, [], url)).toEqual({
-      title: '[happyfs] 이번 주 참석 투표', body: '11/30(월)~12/3(목)\n요일마다 참석, 늦참, 불참을 눌러 주세요.', url,
+      title: '[happyfs] 이번 주 참석 투표', body: '11/30(월)~12/3(목)\n@봇 투표 화 목 처럼 참석할 요일을 보내 주세요. 못 오면 @봇 투표 불참.', url,
     });
   });
   test('매칭 완료에는 인원수만 있고 이름은 없다', () => {
@@ -117,7 +117,7 @@ describe('요일별 투표', () => {
     expect(matchWhen(confirmed)).toBe('12/6(일) 18:00–20:00');
   });
   test('투표 글과 OG에 월~목을 적는다', () => {
-    expect(messageFor('vote_open', voting, [], url).body).toBe('11/30(월)~12/3(목)\n요일마다 참석, 늦참, 불참을 눌러 주세요.');
+    expect(messageFor('vote_open', voting, [], url).body).toBe('11/30(월)~12/3(목)\n@봇 투표 화 목 처럼 참석할 요일을 보내 주세요. 못 오면 @봇 투표 불참.');
     expect(ogText(voting)).toEqual({ title: '이번 주 참석 투표', description: '11/30(월)~12/3(목) · happyfs' });
     expect(ogText({ ...voting, status: 'cancelled' })).toEqual({ title: '경기 취소', description: '11/30(월)~12/3(목)' });
   });
