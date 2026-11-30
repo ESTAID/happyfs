@@ -13,6 +13,8 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.ts'],
     globals: true,
+    // 셸에 봇 키가 있어도 실제 채팅방에 보내지 않는다.
+    env: { KAKAO_BOT_TOKEN: '', KAKAO_BOT_GROUP_KEY: '' },
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },

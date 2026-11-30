@@ -20,6 +20,9 @@ export default defineConfig({
       KAKAO_REST_API_KEY: 'e2e',
       KAKAO_LOCAL_URL: 'http://127.0.0.1:54329',
       CRON_SECRET: 'e2e',
+      // .env.local의 봇 키로 실제 채팅방에 보내지 않게 비운다. Next는 이미 정해진 값을 덮어쓰지 않는다.
+      KAKAO_BOT_TOKEN: '',
+      KAKAO_BOT_GROUP_KEY: '',
     },
   },
 });

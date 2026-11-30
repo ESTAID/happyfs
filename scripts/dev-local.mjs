@@ -49,6 +49,9 @@ const next = spawn('pnpm', ['exec', 'next', 'dev', '-H', 'localhost', '-p', Stri
     KAKAO_REST_API_KEY: 'local',
     KAKAO_LOCAL_URL: `http://127.0.0.1:${process.env.FAKE_SUPABASE_PORT}`,
     CRON_SECRET: 'local',
+    // .env.local의 봇 키로 실제 채팅방에 보내지 않게 비운다. Next는 이미 정해진 값을 덮어쓰지 않는다.
+    KAKAO_BOT_TOKEN: '',
+    KAKAO_BOT_GROUP_KEY: '',
   },
 });
 next.on('exit', (code) => process.exit(code ?? 0));
