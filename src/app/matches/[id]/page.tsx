@@ -10,7 +10,7 @@ import { NextStep, StatusRows } from '@/components/match/status-actions';
 import { VotePanel } from '@/components/match/vote-panel';
 import { ShareButton } from '@/components/share-button';
 import { Badge, BottomAction, ButtonLink, Section, Tabs } from '@/components/ui';
-import { kindFor, type PublicMatch } from '@/lib/match';
+import { kindFor, type PublicMatch, type Scorer } from '@/lib/match';
 import { messageFor, shareUrl } from '@/lib/messages';
 import { mapUrl } from '@/lib/place';
 import { matchWhen } from '@/lib/time';
@@ -112,6 +112,11 @@ async function MemberArea({ match, meId, isAdmin }: { match: PublicMatch; meId: 
 
 function AdminArea({ match, data }: { match: PublicMatch; data: MemberMatch }) {
   const { status } = match;
+  const came = <T extends { actual: string | null }>(p: T) => p.actual === 'present' || p.actual === 'late';
+  const scorers: Scorer[] = [
+    ...data.attendees.filter(came).map(({ id, name }) => ({ kind: 'member' as const, id, name })),
+    ...data.guests.filter(came).map(({ id, name }) => ({ kind: 'guest' as const, id, name })),
+  ];
   return (
     <>
       {status === 'voting' || status === 'confirmed' ? (
@@ -127,7 +132,7 @@ function AdminArea({ match, data }: { match: PublicMatch; data: MemberMatch }) {
             {
               id: 'score',
               label: '점수',
-              content: <Section><Scoreboard matchId={match.id} opponent={match.opponentName ?? '상대'} quarters={data.quarters} /></Section>,
+              content: <Section><Scoreboard matchId={match.id} opponent={match.opponentName ?? '상대'} quarters={data.quarters} scorers={scorers} /></Section>,
             },
             {
               id: 'people',

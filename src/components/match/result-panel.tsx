@@ -18,7 +18,7 @@ export function ResultPanel({ match, quarters, lineup }: Props) {
         <ol className="mt-5 flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
           {quarters.map((q) => (
             <li key={q.number}>
-              {q.number}Q {q.ourScore}:{q.theirScore}
+              {[`${q.number}Q ${q.ourScore}:${q.theirScore}`, q.scorers.join(', ')].filter(Boolean).join(' · ')}
             </li>
           ))}
         </ol>

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
-import type { Actual, Choice, MatchStatus } from '@/lib/match';
+import type { Actual, Choice, GoalKind, MatchStatus } from '@/lib/match';
 import { messageFor, shareUrl } from '@/lib/messages';
 import { sendToKakaoBot } from '@/lib/notify';
 import { safeNext } from '@/lib/safe-next';
@@ -148,6 +148,14 @@ export async function setGuestActual(guest: string, actual: Actual) {
 
 export async function setQuarter(match: string, number: number, our: number, their: number, version: number) {
   return callRpc('set_quarter', { p_match: match, p_number: number, p_our: our, p_their: their, p_version: version });
+}
+
+export async function addGoal(match: string, number: number, kind: GoalKind, scorer: string | null, version: number) {
+  return callRpc('add_goal', { p_match: match, p_number: number, p_kind: kind, p_scorer: scorer, p_version: version });
+}
+
+export async function removeLastGoal(match: string, number: number, version: number) {
+  return callRpc('remove_last_goal', { p_match: match, p_number: number, p_version: version });
 }
 
 export async function addQuarter(match: string) {

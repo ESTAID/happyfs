@@ -119,15 +119,22 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await pageA.getByRole('tab', { name: '점수' }).click();
   await pageC.goto(url);
   await pageA.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }).click();
+  await expect(pageA.getByRole('button', { name: '모름' })).toBeInViewport({ ratio: 1 });
+  await mobileReady(pageA);
+  await pageA.screenshot({ path: info.outputPath('scorer.png'), animations: 'disabled' });
+  await pageA.getByRole('button', { name: '이두리', exact: true }).click();
   await expect(pageA.locator('output').first()).toHaveText('1');
   // 오래된 점수를 보고 누른 회원에게 알리고 최신 점수를 보여 준다.
   await pageC.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }).click();
+  await pageC.getByRole('button', { name: '박세찬', exact: true }).click();
   await expect(pageC.getByRole('alert').first()).toHaveText('다른 회원이 먼저 수정했어요');
   await expect(pageC.locator('output').first()).toHaveText('1');
   await pageC.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }).click();
+  await pageC.getByRole('button', { name: '비밀용병 (용병)' }).click();
   await expect(pageC.locator('output').first()).toHaveText('2');
   await pageC.getByRole('button', { name: '1쿼터 한강FS 1점 더하기' }).click();
   await expect(pageC.locator('output').nth(1)).toHaveText('1');
+  await expect(pageC.getByRole('list', { name: '1쿼터 득점자 목록' })).toHaveText('이두리비밀용병 (용병)');
   await pageC.screenshot({ path: info.outputPath('playing.png'), });
   await noSideScroll(pageC);
   await mobileReady(pageC, '경기 종료');
@@ -146,6 +153,7 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await expect(guest.getByText('승', { exact: true })).toBeVisible();
   await expect(guest.getByRole('list', { name: '출전 명단' })).toContainText('이두리');
   await expect(guest.getByRole('list', { name: '출전 명단' })).toContainText('용병 1명');
+  await expect(guest.getByText('1Q 2:1 · 이두리, 용병')).toBeVisible();
   const html = await guest.content();
   for (const secret of ['시험용', '비밀용병', '투표: ', '변경 이력', '인원 조정']) expect(html).not.toContain(secret);
   expect(await guest.getAttribute('meta[property="og:title"]', 'content')).toBe('happyfs 2:1 한강FS');

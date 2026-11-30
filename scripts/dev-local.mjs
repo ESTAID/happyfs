@@ -28,6 +28,7 @@ await db.rpc(ids[0], 'save_match_info', past, ...info(day(-5)));
 await db.rpc(ids[0], 'start_match', past);
 await db.rpc(ids[0], 'set_actual', past, ids[1], 'present');
 for (const [i, [our, their]] of [[2, 1], [3, 3], [4, 3], [0, 0]].entries()) await db.rpc(ids[0], 'set_quarter', past, i + 1, our, their, 1);
+await db.rpc(ids[0], 'add_goal', past, 4, 'member', ids[1], 2);
 await db.rpc(ids[0], 'finish_match', past);
 
 // 이번 주: 요일별 투표 중

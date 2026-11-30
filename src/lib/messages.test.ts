@@ -11,9 +11,9 @@ const confirmed: PublicMatch = {
 const finished: PublicMatch = { ...confirmed, status: 'finished', ourScore: 9, theirScore: 7 };
 const voting: PublicMatch = { ...confirmed, status: 'voting', startsAt: null, endsAt: null, opponentName: null, venueName: null, venueAddress: null, headcount: null, guestCount: null };
 const quarters: Quarter[] = [
-  { number: 1, ourScore: 2, theirScore: 1 },
-  { number: 2, ourScore: 3, theirScore: 3 },
-  { number: 3, ourScore: 4, theirScore: 3 },
+  { number: 1, ourScore: 2, theirScore: 1, scorers: [] },
+  { number: 2, ourScore: 3, theirScore: 3, scorers: [] },
+  { number: 3, ourScore: 4, theirScore: 3, scorers: [] },
 ];
 const url = 'https://happyfs.example/matches/m1?v=3';
 

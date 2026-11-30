@@ -25,6 +25,30 @@ export interface Quarter {
   number: number;
   ourScore: number;
   theirScore: number;
+  /** 넣은 순서대로 적은 happyfs 득점자 */
+  scorers: string[];
+}
+
+export type GoalKind = 'member' | 'guest' | 'own_goal' | 'unknown';
+
+export interface Scorer {
+  kind: 'member' | 'guest';
+  id: string;
+  name: string;
+}
+
+/** 비로그인 화면에는 용병 이름을 주지 않아 용병으로만 적힌다. */
+export function goalLabel(kind: GoalKind, name: string | null): string {
+  switch (kind) {
+    case 'member':
+      return name ?? '알 수 없음';
+    case 'guest':
+      return name ? `${name} (용병)` : '용병';
+    case 'own_goal':
+      return '상대 자책골';
+    case 'unknown':
+      return '모름';
+  }
 }
 
 export const STATUS_LABEL: Record<MatchStatus, string> = {

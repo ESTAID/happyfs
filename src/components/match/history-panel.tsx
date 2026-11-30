@@ -1,6 +1,6 @@
 'use client';
 
-import { ACTUAL_LABEL, CHOICE_LABEL, STATUS_LABEL } from '@/lib/match';
+import { ACTUAL_LABEL, CHOICE_LABEL, STATUS_LABEL, goalLabel, type GoalKind } from '@/lib/match';
 import { formatKst, formatStamp } from '@/lib/time';
 import { SheetTrigger } from '../ui';
 import type { LogEntry } from '@/server/queries';
@@ -16,12 +16,18 @@ function info(v: LogEntry['before']): string {
   return [v.opponent, when, v.venue, v.address, v.memo].filter(Boolean).join(' · ');
 }
 
+const scorer = (v: LogEntry['before']) => goalLabel(v?.kind as GoalKind, v?.name ? String(v.name) : null);
+
 function describe({ action, before, after }: LogEntry): string {
   switch (action) {
     case 'cast_vote':
       return `${DAY[Number(after?.day)] ?? ''}투표 ${choice(before?.choice)} → ${choice(after?.choice)}`;
     case 'set_quarter':
       return `${after?.number}쿼터 ${before?.our_score}:${before?.their_score} → ${after?.our_score}:${after?.their_score}`;
+    case 'add_goal':
+      return `${after?.number}쿼터 골 추가 (${scorer(after)})`;
+    case 'remove_goal':
+      return `${before?.number}쿼터 골 빼기 (${scorer(before)})`;
     case 'add_quarter':
       return `${after?.number}쿼터 추가`;
     case 'remove_quarter':

@@ -12,7 +12,7 @@ afterEach(() => db.close());
 
 const TABLES = [
   'members', 'settings', 'opponents', 'venues', 'matches', 'votes', 'vote_history', 'guests',
-  'match_rosters', 'participations', 'quarters', 'change_log', 'outbox',
+  'match_rosters', 'participations', 'quarters', 'goals', 'change_log', 'outbox',
 ];
 
 const read = (user: string | null, sql: string) => db.as(user, (q) => q(sql)).then((r) => r.rows);
@@ -98,6 +98,7 @@ test('회원도 전송 기록은 읽지 못한다', async () => {
 
 test.each([
   [`update quarters set our_score=99`],
+  [`delete from goals`],
   [`update votes set choice='attend'`],
   [`update members set status='active'`],
   [`insert into opponents(name) values ('x')`],

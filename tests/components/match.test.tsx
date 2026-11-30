@@ -18,7 +18,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('@/server/actions', () => {
   const ok = () => vi.fn(async () => ({ ok: true }));
   return {
-    castVote: ok(), setQuarter: ok(), addQuarter: ok(), removeLastQuarter: ok(), setActual: ok(),
+    castVote: ok(), setQuarter: ok(), addGoal: ok(), removeLastGoal: ok(), addQuarter: ok(), removeLastQuarter: ok(), setActual: ok(),
     setGuestActual: ok(), addGuest: ok(), removeGuest: ok(), saveMatchInfo: ok(), searchPlaces: vi.fn(),
   };
 });
@@ -87,32 +87,59 @@ describe('매칭 입력', () => {
 });
 
 describe('점수판', () => {
-  const quarters = [{ number: 1, ourScore: 0, theirScore: 2, version: 5 }];
+  const quarters = [{ number: 1, ourScore: 0, theirScore: 2, version: 5, scorers: [] as string[] }];
+  const scorers = [{ kind: 'member' as const, id: 'a', name: '김하나' }, { kind: 'guest' as const, id: 'g', name: '용병1' }];
+  const board = (qs = quarters) => render(<Scoreboard matchId="m1" opponent="상대팀" quarters={qs} scorers={scorers} />);
+  const plus = (team: string) => userEvent.click(screen.getByRole('button', { name: `1쿼터 ${team} 1점 더하기` }));
+
   test('0점에서는 뺄 수 없다', () => {
-    render(<Scoreboard matchId="m1" opponent="상대팀" quarters={quarters} />);
+    board();
     expect(screen.getByRole('button', { name: '1쿼터 happyfs 1점 빼기' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '1쿼터 상대팀 1점 빼기' })).toBeEnabled();
   });
-  test('누르면 지금 버전과 새 점수를 보낸다', async () => {
-    render(<Scoreboard matchId="m1" opponent="상대팀" quarters={quarters} />);
-    await userEvent.click(screen.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }));
-    expect(actions.setQuarter).toHaveBeenCalledWith('m1', 1, 1, 2, 5);
+  test('상대 점수는 지금 버전과 새 점수를 바로 보낸다', async () => {
+    board();
+    await plus('상대팀');
+    expect(actions.setQuarter).toHaveBeenCalledWith('m1', 1, 0, 3, 5);
+  });
+  test.each([
+    ['김하나', 'member', 'a'], ['용병1 (용병)', 'guest', 'g'], ['상대 자책골', 'own_goal', null], ['모름', 'unknown', null],
+  ])('우리 점수를 더하면 득점자를 고른다: %s', async (name, kind, id) => {
+    board();
+    await plus('happyfs');
+    expect(actions.addGoal).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name }));
+    expect(actions.addGoal).toHaveBeenCalledWith('m1', 1, kind, id, 5);
+    expect(screen.queryByText('1쿼터 득점자')).not.toBeInTheDocument();
+  });
+  test('닫으면 골을 더하지 않는다', async () => {
+    board();
+    await plus('happyfs');
+    await userEvent.click(screen.getByRole('button', { name: '닫기' }));
+    expect(actions.addGoal).not.toHaveBeenCalled();
+  });
+  test('득점자를 순서대로 보여 주고 빼면 마지막 골을 지운다', async () => {
+    board([{ ...quarters[0]!, ourScore: 2, scorers: ['김하나', '모름'] }]);
+    expect(screen.getByRole('list', { name: '1쿼터 득점자 목록' })).toHaveTextContent('김하나모름');
+    await userEvent.click(screen.getByRole('button', { name: '1쿼터 happyfs 1점 빼기' }));
+    expect(actions.removeLastGoal).toHaveBeenCalledWith('m1', 1, 5);
   });
   test('다른 회원이 먼저 고쳤으면 알리고 최신 점수를 다시 읽는다', async () => {
-    vi.mocked(actions.setQuarter).mockResolvedValueOnce({ ok: false, conflict: true, message: '다른 회원이 먼저 수정했어요' });
-    render(<Scoreboard matchId="m1" opponent="상대팀" quarters={quarters} />);
-    await userEvent.click(screen.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }));
+    vi.mocked(actions.addGoal).mockResolvedValueOnce({ ok: false, conflict: true, message: '다른 회원이 먼저 수정했어요' });
+    board();
+    await plus('happyfs');
+    await userEvent.click(screen.getByRole('button', { name: '김하나' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('다른 회원이 먼저 수정했어요');
     expect(refresh).toHaveBeenCalled();
   });
   test('마지막 남은 쿼터는 뺄 수 없다', () => {
-    render(<Scoreboard matchId="m1" opponent="상대팀" quarters={quarters} />);
+    board();
     expect(screen.getByRole('button', { name: '마지막 쿼터 빼기' })).toBeDisabled();
   });
   test('연결이 끊기면 저장하지 못했다고 알린다', async () => {
     vi.mocked(actions.setQuarter).mockRejectedValueOnce(new Error('network'));
-    render(<Scoreboard matchId="m1" opponent="상대팀" quarters={quarters} />);
-    await userEvent.click(screen.getByRole('button', { name: '1쿼터 happyfs 1점 더하기' }));
+    board();
+    await plus('상대팀');
     expect(await screen.findByRole('alert')).toHaveTextContent('저장하지 못했어요');
   });
 });
@@ -156,10 +183,11 @@ describe('확인 버튼', () => {
 
 describe('결과', () => {
   test('비회원이 보는 결과에는 버튼이 없고 용병은 인원수만 있다', () => {
-    render(<ResultPanel match={match} quarters={[{ number: 1, ourScore: 2, theirScore: 1 }]} lineup={['가', '나']} />);
+    render(<ResultPanel match={match} quarters={[{ number: 1, ourScore: 2, theirScore: 1, scorers: ['가', '용병'] }]} lineup={['가', '나']} />);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.getByText('승')).toBeInTheDocument();
     expect(screen.getByText('용병 2명')).toBeInTheDocument();
+    expect(screen.getByText('1Q 2:1 · 가, 용병')).toBeInTheDocument();
   });
 });
 
@@ -175,6 +203,17 @@ describe('매칭 입력', () => {
 });
 
 describe('변경 이력', () => {
+  test('골을 더하고 뺀 득점자를 적는다', () => {
+    const goal = { number: 1, kind: 'member', name: '김하나' };
+    const entry = { at: '2026-12-06T09:10:00Z', actor: '김회원' };
+    render(<HistoryPanel log={[
+      { ...entry, id: 2, action: 'remove_goal', before: { number: 2, kind: 'unknown', name: null }, after: null },
+      { ...entry, id: 1, action: 'add_goal', before: null, after: goal },
+    ]} />);
+    fireEvent.click(screen.getByRole('button', { name: /변경 이력/ }));
+    expect(screen.getByText('김회원 · 1쿼터 골 추가 (김하나)')).toBeInTheDocument();
+    expect(screen.getByText('김회원 · 2쿼터 골 빼기 (모름)')).toBeInTheDocument();
+  });
   test('누가 어떤 점수를 어떻게 바꿨는지 적는다', () => {
     render(<HistoryPanel log={[{
       id: 1, at: '2026-12-06T09:10:00Z', actor: '김회원', action: 'set_quarter',

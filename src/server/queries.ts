@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { publicClient, userClient } from '@/lib/supabase/server';
-import type { Actual, Choice, PublicMatch, Quarter } from '@/lib/match';
+import { goalLabel, type Actual, type Choice, type GoalKind, type PublicMatch, type Quarter } from '@/lib/match';
 import { voteDays } from '@/lib/time';
 
 export interface Viewer {
@@ -99,15 +99,17 @@ export async function listMatches(): Promise<PublicMatch[]> {
 }
 
 export const getQuarters = cache(async (matchId: string): Promise<Quarter[]> => {
-  const result = await publicClient()
-    .from('public_quarters')
-    .select('number,our_score,their_score')
-    .eq('match_id', matchId)
-    .order('number');
+  const client = publicClient();
+  const [result, goals] = await Promise.all([
+    client.from('public_quarters').select('number,our_score,their_score').eq('match_id', matchId).order('number'),
+    client.from('public_goals').select('quarter,kind,name').eq('match_id', matchId).order('seq'),
+  ]);
+  const goalRows = rows<{ quarter: number; kind: GoalKind; name: string | null }>(goals);
   return rows<{ number: number; our_score: number; their_score: number }>(result).map((q) => ({
     number: q.number,
     ourScore: q.our_score,
     theirScore: q.their_score,
+    scorers: goalRows.filter((g) => g.quarter === q.number).map((g) => goalLabel(g.kind, g.name)),
   }));
 });
 
@@ -191,7 +193,7 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
   const supabase = await userClient();
   const voting = match.status === 'voting';
   const id = match.id;
-  const [own, members, votes, rosters, parts, guests, quarters, opponents, venues, log, votelog, settings, ...daySeats] = await Promise.all([
+  const [own, members, votes, rosters, parts, guests, quarters, goals, opponents, venues, log, votelog, settings, ...daySeats] = await Promise.all([
     supabase.from('matches').select('capacity').eq('id', id),
     supabase.from('members').select('id,name,status,is_admin').order('name'),
     supabase.from('votes').select('member_id,day,choice').eq('match_id', id),
@@ -199,6 +201,7 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
     supabase.from('participations').select('member_id,actual').eq('match_id', id),
     supabase.from('guests').select('id,name,assignment,actual').eq('match_id', id).order('added_at'),
     supabase.from('quarters').select('number,our_score,their_score,version').eq('match_id', id).order('number'),
+    supabase.from('goals').select('quarter,kind,member_id,guest_id').eq('match_id', id).order('id'),
     supabase.from('opponents').select('name').order('name'),
     supabase.from('venues').select('name,address,place_id').order('name'),
     supabase.from('change_log').select('id,created_at,actor_id,action,before,after').eq('match_id', id)
@@ -217,6 +220,11 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
   );
   const actualOf = new Map(rows<{ member_id: string; actual: Actual }>(parts).map((p) => [p.member_id, p.actual]));
   const guestRows = rows<{ id: string; name: string; assignment: 'confirmed' | 'waiting' | null; actual: Actual | null }>(guests);
+
+  const guestNames = new Map(guestRows.map((g) => [g.id, g.name]));
+  const goalRows = rows<{ quarter: number; kind: GoalKind; member_id: string | null; guest_id: string | null }>(goals);
+  const scorersOf = (quarter: number) => goalRows.filter((g) => g.quarter === quarter)
+    .map((g) => goalLabel(g.kind, names.get(g.member_id ?? '') ?? guestNames.get(g.guest_id ?? '') ?? null));
 
   const attendees = memberRows
     .filter((m) => m.status === 'active' || rosterOf.has(m.id) || actualOf.has(m.id))
@@ -259,7 +267,7 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
     attendees,
     guests: guestRows.map((g) => ({ id: g.id, name: g.name, actual: g.actual, assignment: g.assignment ?? 'confirmed' })),
     quarters: rows<{ number: number; our_score: number; their_score: number; version: number }>(quarters).map((q) => ({
-      number: q.number, ourScore: q.our_score, theirScore: q.their_score, version: q.version,
+      number: q.number, ourScore: q.our_score, theirScore: q.their_score, version: q.version, scorers: scorersOf(q.number),
     })),
     opponents: rows<{ name: string }>(opponents).map((o) => o.name),
     venues: rows<{ name: string; address: string; place_id: string | null }>(venues).map((v) => ({
