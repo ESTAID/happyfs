@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Message } from './messages';
+import type { BotText } from './reminder';
 
 const SEND_URL = 'https://kapi.kakao.com/v1/bot/send_message';
 
@@ -8,6 +9,15 @@ const SEND_URL = 'https://kapi.kakao.com/v1/bot/send_message';
  * 봇은 초대된 방에만 보낼 수 있고, 방 키(botGroupKey)는 그 방에서 봇을 멘션했을 때 오는 이벤트로 얻는다.
  */
 export async function sendToKakaoBot(message: Message): Promise<void> {
+  await send({ text: `${message.title}\n${message.body}\n\n${message.url}`, mentions: {} });
+}
+
+/** 글 안의 `{{#mentions.키}}` 자리에 extra.mentions의 사용자를 멘션해 보낸다. */
+export async function sendBotText(message: BotText): Promise<void> {
+  await send(message);
+}
+
+async function send({ text, mentions }: BotText): Promise<void> {
   const token = process.env.KAKAO_BOT_TOKEN;
   const groupKey = process.env.KAKAO_BOT_GROUP_KEY;
   if (!token || !groupKey) throw new Error('카카오톡 봇이 설정되지 않았어요');
@@ -19,7 +29,8 @@ export async function sendToKakaoBot(message: Message): Promise<void> {
       botGroupKey: groupKey,
       skillResponse: {
         version: '2.0',
-        template: { outputs: [{ simpleText: { text: `${message.title}\n${message.body}\n\n${message.url}` } }] },
+        template: { outputs: [{ simpleText: { text } }] },
+        ...(Object.keys(mentions).length > 0 && { extra: { mentions } }),
       },
     }),
     cache: 'no-store',
