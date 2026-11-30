@@ -7,8 +7,8 @@ export interface PublicMatch {
   id: string;
   weekStart: string;
   status: MatchStatus;
-  startsAt: string;
-  endsAt: string;
+  startsAt: string | null;
+  endsAt: string | null;
   opponentName: string | null;
   venueName: string | null;
   venueAddress: string | null;

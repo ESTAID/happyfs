@@ -13,7 +13,7 @@ const SUPABASE_STUB = `
   create schema auth;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as
-    $$ select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid $$;
+    $$ select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -27,6 +27,9 @@ export class Db {
   constructor(private readonly pg: PGlite) {}
 
   admin: Query = (sql, params = []) => this.pg.query<Row>(sql, params);
+
+  /** 여러 문장을 한 번에 실행한다. */
+  exec = (sql: string) => this.pg.exec(sql);
 
   async as<T>(
     userId: string | null,
@@ -62,8 +65,8 @@ export class Db {
     const row: Row = {
       week_start: '2026-11-30',
       status: 'voting',
-      starts_at: '2026-12-06T09:00:00Z',
-      ends_at: '2026-12-06T11:00:00Z',
+      starts_at: '2026-12-02T09:00:00Z',
+      ends_at: '2026-12-02T11:00:00Z',
       capacity: 12,
       ...overrides,
     };
@@ -85,12 +88,17 @@ export class Db {
   close = () => this.pg.close();
 }
 
-export async function createDb(): Promise<Db> {
+/** until을 주면 그 번호의 migration 앞에서 멈춘다. 기존 데이터 이전을 시험할 때 쓴다. */
+export async function createDb({ until }: { until?: string } = {}): Promise<Db> {
   const pg = new PGlite();
   await pg.exec(SUPABASE_STUB);
   const files = existsSync(DIR) ? readdirSync(DIR) : [];
   for (const file of files.filter((f) => f.endsWith('.sql') && !f.startsWith('0005')).sort()) {
+    if (until && file >= until) break;
     await pg.exec(readFileSync(path.join(DIR, file), 'utf8'));
   }
   return new Db(pg);
 }
+
+export const migration = (prefix: string) =>
+  readFileSync(path.join(DIR, readdirSync(DIR).find((f) => f.startsWith(prefix))!), 'utf8');

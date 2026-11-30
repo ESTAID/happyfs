@@ -82,7 +82,7 @@ test.each(['pending', 'inactive'])('%s 회원은 기록을 읽거나 쓰지 못�
   for (const table of TABLES.filter((t) => t !== 'members')) expect([table, await hidden(p, table)]).toEqual([table, true]);
   expect((await read(p, 'select id from members')).map((r) => r.id)).toEqual([p]);
   await expect(db.rpc(p, 'finish_match', s.match)).rejects.toMatchObject({ code: '42501' });
-  await expect(db.rpc(p, 'seat_assignments', s.match)).rejects.toMatchObject({ code: '42501' });
+  await expect(db.rpc(p, 'seat_assignments', s.match, 3)).rejects.toMatchObject({ code: '42501' });
 });
 
 test.each(['votes', 'vote_history', 'change_log', 'match_rosters', 'participations', 'guests', 'settings'])(

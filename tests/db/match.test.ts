@@ -13,7 +13,7 @@ test('매칭 정보를 저장하면 투표가 닫힌다', async () => {
   const s = await votedMatch(db, { votes });
   await s.confirm();
   expect(await s.status()).toBe('confirmed');
-  await expect(s.rpc('cast_vote', s.match, 'late')).rejects.toMatchObject({ code: 'P0001' });
+  await expect(s.rpc('cast_vote', s.match, 3, 'late')).rejects.toMatchObject({ code: 'P0001' });
   expect(await db.one(
     `select o.name opponent,v.name venue,v.address from matches m
      join opponents o on o.id=m.opponent_id join venues v on v.id=m.venue_id`,
@@ -33,7 +33,7 @@ test('매칭 정보를 두 번 저장해도 확정과 전송 기록은 하나다
 test('상대나 구장 이름이 비어 있으면 확정하지 않는다', async () => {
   const s = await votedMatch(db, { votes });
   await expect(
-    s.rpc('save_match_info', s.match, ' ', '2026-12-06T09:00:00Z', '구장', '주소', '', null),
+    s.rpc('save_match_info', s.match, ' ', '2026-12-02T09:00:00Z', '구장', '주소', '', null),
   ).rejects.toMatchObject({ code: 'P0001' });
   expect(await s.status()).toBe('voting');
 });
@@ -153,7 +153,7 @@ test('투표로 되돌린 뒤 다시 시작하면 새 투표로 참석 초안을
   const s = await startedMatch(db, { votes });
   await s.rpc('revert_match', s.match, 'playing');
   await s.rpc('revert_match', s.match, 'confirmed');
-  await db.rpc(s.ids.b!, 'cast_vote', s.match, 'late');
+  await db.rpc(s.ids.b!, 'cast_vote', s.match, 3, 'late');
   await s.confirm();
   await s.rpc('start_match', s.match);
   expect(await s.row('participations', s.ids.b!)).toMatchObject({ actual: 'late' });
@@ -177,10 +177,10 @@ test('투표로 되돌리면 이전 점수도 지운다', async () => {
 
 test('시작 시각을 바꾸면 종료 시각은 2시간 뒤가 된다', async () => {
   const s = await votedMatch(db, { votes });
-  await s.rpc('save_match_info', s.match, '상대팀', '2026-12-06T13:30:00Z', '구장', '주소', '', null);
+  await s.rpc('save_match_info', s.match, '상대팀', '2026-12-02T13:30:00Z', '구장', '주소', '', null);
   const row = await db.one('select starts_at,ends_at from matches');
-  expect((row.starts_at as Date).toISOString()).toBe('2026-12-06T13:30:00.000Z');
-  expect((row.ends_at as Date).toISOString()).toBe('2026-12-06T15:30:00.000Z');
+  expect((row.starts_at as Date).toISOString()).toBe('2026-12-02T13:30:00.000Z');
+  expect((row.ends_at as Date).toISOString()).toBe('2026-12-02T15:30:00.000Z');
 });
 
 test('시작 시각이 없으면 확정하지 않는다', async () => {
@@ -189,7 +189,7 @@ test('시작 시각이 없으면 확정하지 않는다', async () => {
 });
 
 const save = (s: Awaited<ReturnType<typeof votedMatch>>, placeId: string | null) =>
-  s.rpc('save_match_info', s.match, '상대팀', '2026-12-06T11:00:00Z', '구장', '주소', '', placeId);
+  s.rpc('save_match_info', s.match, '상대팀', '2026-12-02T11:00:00Z', '구장', '주소', '', placeId);
 
 test('고른 카카오맵 장소는 ID만 저장한다', async () => {
   const s = await votedMatch(db, { votes });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as actions from '@/server/actions';
 import { AttendancePanel } from '@/components/match/attendance-panel';
@@ -42,21 +42,47 @@ describe('투표', () => {
     person({ id: 'c', name: '다', choice: 'absent' }),
     person({ id: 'd', name: '라' }),
   ];
-  test('세 가지 선택 중 내 선택을 표시한다', () => {
-    render(<VotePanel matchId="m1" meId="b" attendees={people} guests={[]} capacity={1} />);
-    const pressed = ['참석', '늦참', '불참'].map((name) => screen.getByRole('button', { name }).getAttribute('aria-pressed'));
-    expect(pressed).toEqual(['false', 'true', 'false']);
+  const nobody = people.map((p) => ({ ...p, choice: null, assignment: 'none' as const }));
+  const days = [
+    { day: 1, date: '2026-11-30', label: '월 11/30', attendees: nobody, guests: [] },
+    { day: 3, date: '2026-12-02', label: '수 12/2', attendees: people, guests: [] },
+  ];
+  const panel = (meId: string) => render(<VotePanel matchId="m1" meId={meId} days={days} capacity={1} />);
+  test('요일마다 내 선택을 표시한다', () => {
+    panel('b');
+    const pressed = (day: string) => ['참석', '늦참', '불참'].map((name) =>
+      within(screen.getByRole('group', { name: `${day} 내 참석 투표` })).getByRole('button', { name }).getAttribute('aria-pressed'));
+    expect(pressed('수 12/2')).toEqual(['false', 'true', 'false']);
+    expect(pressed('월 11/30')).toEqual(['false', 'false', 'false']);
   });
-  test('누르면 그 값으로 투표한다', async () => {
-    render(<VotePanel matchId="m1" meId="d" attendees={people} guests={[]} capacity={1} />);
-    await userEvent.click(screen.getByRole('button', { name: '늦참' }));
-    expect(actions.castVote).toHaveBeenCalledWith('m1', 'late');
+  test('누른 요일과 값으로 투표한다', async () => {
+    panel('d');
+    await userEvent.click(within(screen.getByRole('group', { name: '수 12/2 내 참석 투표' })).getByRole('button', { name: '늦참' }));
+    expect(actions.castVote).toHaveBeenCalledWith('m1', 3, 'late');
   });
-  test('확정, 대기, 불참, 무응답을 나눠 보여 준다', () => {
-    render(<VotePanel matchId="m1" meId="a" attendees={people} guests={[]} capacity={1} />);
+  test('요일마다 확정 인원과 확정, 대기, 불참, 무응답을 보여 준다', () => {
+    panel('a');
+    const day = screen.getByRole('region', { name: '수 12/2' });
+    expect(day).toHaveTextContent('확정 1명 / 정원 1명');
     for (const [group, name] of [['확정', '가'], ['대기', '나'], ['불참', '다'], ['무응답', '라']]) {
-      expect(screen.getByRole('list', { name: group })).toHaveTextContent(name!);
+      expect(within(day).getByRole('list', { name: group, hidden: true })).toHaveTextContent(name!);
     }
+    expect(screen.getByRole('region', { name: '월 11/30' })).toHaveTextContent('확정 0명 / 정원 1명');
+  });
+});
+
+describe('매칭 입력', () => {
+  test('그 주 월~목 중에서 요일을 고른다', () => {
+    render(<MatchForm match={{ ...match, status: 'voting', startsAt: null, endsAt: null }} opponents={[]} venues={[]} defaultStart="19:30" />);
+    const day = screen.getByLabelText('요일');
+    expect([...day.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['요일을 골라 주세요', '월 11/30', '화 12/1', '수 12/2', '목 12/3']);
+    expect(day).toHaveValue('');
+    expect(screen.getByLabelText('시작 시각')).toHaveValue('19:30');
+  });
+  test('확정한 뒤에는 정한 요일을 보여 준다', () => {
+    render(<MatchForm match={{ ...match, status: 'confirmed', startsAt: '2026-12-02T11:00:00Z', endsAt: '2026-12-02T13:00:00Z' }} opponents={[]} venues={[]} defaultStart="19:30" />);
+    expect(screen.getByLabelText('요일')).toHaveValue('2026-12-02');
+    expect(screen.getByLabelText('시작 시각')).toHaveValue('20:00');
   });
 });
 
@@ -140,7 +166,7 @@ describe('결과', () => {
 describe('매칭 입력', () => {
   test('저장하지 못하면 입력한 값을 남기고 이유를 알린다', async () => {
     vi.mocked(actions.saveMatchInfo).mockResolvedValueOnce({ ok: false, message: '구장 이름을 입력해 주세요' });
-    render(<MatchForm match={{ ...match, status: 'voting', opponentName: null }} opponents={[]} venues={[]} />);
+    render(<MatchForm match={{ ...match, status: 'voting', opponentName: null }} opponents={[]} venues={[]} defaultStart="20:00" />);
     await userEvent.type(screen.getByLabelText('상대 팀'), '새상대');
     await userEvent.click(screen.getByRole('button', { name: '매칭 확정하고 투표 닫기' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('구장 이름을 입력해 주세요');
@@ -162,7 +188,7 @@ describe('변경 이력', () => {
 test('저장하는 동안 Enter를 다시 눌러도 한 번만 보낸다', async () => {
   let done: (value: { ok: true }) => void = () => undefined;
   vi.mocked(actions.saveMatchInfo).mockImplementationOnce(() => new Promise((resolve) => { done = resolve; }));
-  render(<MatchForm match={match} opponents={[]} venues={[]} />);
+  render(<MatchForm match={match} opponents={[]} venues={[]} defaultStart="20:00" />);
   const form = screen.getByLabelText('상대 팀').closest('form')!;
   fireEvent.submit(form);
   fireEvent.submit(form);
@@ -171,7 +197,7 @@ test('저장하는 동안 Enter를 다시 눌러도 한 번만 보낸다', async
 });
 
 test('시작 시각만 받고 2시간 뒤 종료를 알려 준다', () => {
-  render(<MatchForm match={{ ...match, startsAt: '2026-12-06T11:00:00Z', endsAt: '2026-12-06T13:00:00Z' }} opponents={[]} venues={[]} />);
+  render(<MatchForm match={{ ...match, startsAt: '2026-12-02T11:00:00Z', endsAt: '2026-12-02T13:00:00Z' }} opponents={[]} venues={[]} defaultStart="20:00" />);
   expect(screen.queryByLabelText('종료')).not.toBeInTheDocument();
   const start = screen.getByLabelText('시작 시각');
   expect(start).toHaveValue('20:00');
@@ -183,7 +209,7 @@ test('시작 시각만 받고 2시간 뒤 종료를 알려 준다', () => {
 describe('카카오맵에서 구장 찾기', () => {
   const place = { id: '27531028', name: '풋살파크 2구장', address: '인천 연수구 예시로 1' };
   const open = async () => {
-    const { container } = render(<MatchForm match={{ ...match, venueName: '우리구장', venueAddress: '내가 적은 주소' }} opponents={[]} venues={[]} />);
+    const { container } = render(<MatchForm match={{ ...match, venueName: '우리구장', venueAddress: '내가 적은 주소' }} opponents={[]} venues={[]} defaultStart="20:00" />);
     await userEvent.click(screen.getByRole('button', { name: '카카오맵에서 찾기' }));
     const id = () => container.querySelector<HTMLInputElement>('input[name="placeId"]')!.value;
     return { id };

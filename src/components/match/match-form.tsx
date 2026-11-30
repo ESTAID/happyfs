@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { PublicMatch } from '@/lib/match';
-import { toKstFields } from '@/lib/time';
+import { toKstFields, voteDays } from '@/lib/time';
 import { saveMatchInfo } from '@/server/actions';
 import type { Venue } from '@/server/queries';
 import { ActionForm } from '../action-form';
@@ -14,14 +14,16 @@ interface Props {
   match: PublicMatch;
   opponents: string[];
   venues: Venue[];
+  /** 일시가 정해지지 않았을 때 쓸 시작 시각. 설정값이다. */
+  defaultStart: string;
   onSaved?: () => void;
 }
 
-export function MatchForm({ match, opponents, venues, onSaved }: Props) {
+export function MatchForm({ match, opponents, venues, defaultStart, onSaved }: Props) {
   const [venue, setVenue] = useState(match.venueName ?? '');
   const [address, setAddress] = useState(match.venueAddress ?? '');
   const [placeId, setPlaceId] = useState(match.venuePlaceId ?? '');
-  const start = toKstFields(match.startsAt);
+  const start = match.startsAt ? toKstFields(match.startsAt) : { date: '', time: defaultStart };
 
   function onVenue(name: string) {
     setVenue(name);
@@ -41,7 +43,15 @@ export function MatchForm({ match, opponents, venues, onSaved }: Props) {
         {(props) => <input {...props} name="opponent" list="opponents" maxLength={40} defaultValue={match.opponentName ?? ''} autoComplete="off" enterKeyHint="next" />}
       </Field>
       <datalist id="opponents">{opponents.map((o) => <option key={o} value={o} />)}</datalist>
-      <Field label="날짜">{(props) => <input {...props} name="date" type="date" defaultValue={start.date} />}</Field>
+      <Field label="요일" hint={match.status === 'voting' ? undefined : '요일을 바꾸려면 확정을 취소해 주세요'}>
+        {(props) => (
+          <select {...props} name="date" defaultValue={start.date} disabled={match.status !== 'voting'}>
+            <option value="" disabled>요일을 골라 주세요</option>
+            {voteDays(match.weekStart).map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}
+          </select>
+        )}
+      </Field>
+      {match.status === 'voting' ? null : <input type="hidden" name="date" value={start.date} />}
       <StartTimeField initial={start.time} />
       <Field label="구장">
         {(props) => (

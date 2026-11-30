@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { STATUS_LABEL, outcome, type PublicMatch } from '@/lib/match';
-import { formatKst } from '@/lib/time';
+import { matchWhen } from '@/lib/time';
 
 const asset = (file: string) => readFile(path.join(process.cwd(), 'src/assets', file));
 const font = asset('fonts/Pretendard-Bold.otf');
@@ -44,7 +44,7 @@ export async function renderOg(match: PublicMatch): Promise<ImageResponse> {
           <span style={{ fontSize: finished ? 64 : 84, lineHeight: 1.2 }}>{headline(match)}</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', fontSize: 44, lineHeight: 1.35 }}>
-          <span>{formatKst(match.startsAt, match.endsAt)}</span>
+          <span>{matchWhen(match)}</span>
           {matched && match.venueName ? <span>{cut(match.venueName, 18)}</span> : null}
           {matched && !finished && match.venueAddress ? (
             <span style={{ fontSize: 34, opacity: 0.85 }}>{cut(match.venueAddress, 24)}</span>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ConfirmButton } from '@/components/confirm-button';
 import { Badge, ButtonLink, PageTitle } from '@/components/ui';
 import { outcome, type MatchStatus, type PublicMatch } from '@/lib/match';
-import { formatKst } from '@/lib/time';
+import { matchWhen } from '@/lib/time';
 import { ensureThisWeekMatch } from '@/server/actions';
 import { getViewer, listMatches } from '@/server/queries';
 
@@ -24,7 +24,8 @@ function thisMonday(): string {
 }
 
 function title(m: PublicMatch): string {
-  return m.opponentName ? `happyfs vs ${m.opponentName}` : '상대 미정';
+  if (m.opponentName) return `happyfs vs ${m.opponentName}`;
+  return m.status === 'voting' ? '이번 주 참석 투표' : '상대 미정';
 }
 
 export default async function Home() {
@@ -41,7 +42,7 @@ export default async function Home() {
         <article key={m.id} className="mb-3 rounded-card bg-surface p-5">
           <Badge status={m.status} />
           <h2 className="mt-3 text-[1.375rem] leading-snug font-bold">{title(m)}</h2>
-          <p className="mt-1 text-muted">{formatKst(m.startsAt, m.endsAt)}</p>
+          <p className="mt-1 text-muted">{matchWhen(m)}</p>
           {m.venueName ? <p className="text-muted">{m.venueName}</p> : null}
           <ButtonLink href={`/matches/${m.id}`} variant="primary" size="large" block className="mt-5">
             {viewer.member?.is_admin && m.status === 'playing' ? '점수 입력하기' : isMember ? TODO[m.status] : '경기 보기'}
@@ -60,7 +61,7 @@ export default async function Home() {
               <Link href={`/matches/${m.id}`} className="flex min-h-18 items-center justify-between gap-3 py-3">
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{title(m)}</span>
-                  <span className="block text-muted">{formatKst(m.startsAt, m.endsAt)}</span>
+                  <span className="block text-muted">{matchWhen(m)}</span>
                 </span>
                 <Score match={m} />
               </Link>

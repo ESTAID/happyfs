@@ -6,18 +6,20 @@ import { SheetTrigger } from '../ui';
 import type { LogEntry } from '@/server/queries';
 
 const LABELS: Record<string, string> = { ...STATUS_LABEL };
+const DAY: Record<number, string> = { 1: '월요일 ', 2: '화요일 ', 3: '수요일 ', 4: '목요일 ' };
 const choice = (v: unknown) => CHOICE_LABEL[v as keyof typeof CHOICE_LABEL] ?? '무응답';
 const actual = (v: unknown) => ACTUAL_LABEL[v as keyof typeof ACTUAL_LABEL] ?? '기록 없음';
 
 function info(v: LogEntry['before']): string {
   if (!v?.opponent) return '미정';
-  return [v.opponent, formatKst(String(v.starts_at), String(v.ends_at)), v.venue, v.address, v.memo].filter(Boolean).join(' · ');
+  const when = v.starts_at && v.ends_at ? formatKst(String(v.starts_at), String(v.ends_at)) : null;
+  return [v.opponent, when, v.venue, v.address, v.memo].filter(Boolean).join(' · ');
 }
 
 function describe({ action, before, after }: LogEntry): string {
   switch (action) {
     case 'cast_vote':
-      return `투표 ${choice(before?.choice)} → ${choice(after?.choice)}`;
+      return `${DAY[Number(after?.day)] ?? ''}투표 ${choice(before?.choice)} → ${choice(after?.choice)}`;
     case 'set_quarter':
       return `${after?.number}쿼터 ${before?.our_score}:${before?.their_score} → ${after?.our_score}:${after?.their_score}`;
     case 'add_quarter':

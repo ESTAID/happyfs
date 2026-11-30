@@ -1,5 +1,5 @@
 import { outcome, type Kind, type PublicMatch, type Quarter } from './match';
-import { formatKst } from './time';
+import { matchWhen } from './time';
 
 export interface Message {
   title: string;
@@ -11,7 +11,7 @@ const join = (...values: (string | null)[]) => values.filter(Boolean).join(' · 
 const opponent = (match: PublicMatch) => match.opponentName ?? '상대 미정';
 
 export function ogText(match: PublicMatch): { title: string; description: string } {
-  const when = formatKst(match.startsAt, match.endsAt);
+  const when = matchWhen(match);
   const our = match.ourScore ?? 0;
   const their = match.theirScore ?? 0;
   switch (match.status) {
@@ -31,9 +31,9 @@ export function ogText(match: PublicMatch): { title: string; description: string
 }
 
 export function messageFor(kind: Kind, match: PublicMatch, quarters: Quarter[], url: string): Message {
-  const when = formatKst(match.startsAt, match.endsAt);
+  const when = matchWhen(match);
   if (kind === 'vote_open') {
-    return { title: '[happyfs] 이번 주 참석 투표', body: `${when}\n참석, 늦참, 불참을 눌러 주세요.`, url };
+    return { title: '[happyfs] 이번 주 참석 투표', body: `${when}\n요일마다 참석, 늦참, 불참을 눌러 주세요.`, url };
   }
   if (kind === 'match_confirmed') {
     const place = match.venueAddress ? `${match.venueName} (${match.venueAddress})` : match.venueName;

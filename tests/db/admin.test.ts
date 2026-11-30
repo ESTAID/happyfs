@@ -14,12 +14,12 @@ beforeEach(async () => {
 afterEach(() => db.close());
 
 const denied = { code: '42501', message: '관리자만 할 수 있어요' };
-const info = ['상대팀', '2026-12-06T11:00:00Z', '구장', '주소', '', null];
+const info = ['상대팀', '2026-12-02T11:00:00Z', '구장', '주소', '', null];
 const isAdmin = async (id: string) => (await db.one('select is_admin from members where id=$1', [id])).is_admin;
 
 describe('뷰어', () => {
   test('본인 투표를 할 수 있다', async () => {
-    await db.rpc(viewer, 'cast_vote', s.match, 'absent');
+    await db.rpc(viewer, 'cast_vote', s.match, 3, 'absent');
     expect((await db.one('select choice from votes where member_id=$1', [viewer])).choice).toBe('absent');
   });
 
@@ -29,7 +29,7 @@ describe('뷰어', () => {
   });
 
   test('참석 순번을 볼 수 있다', async () => {
-    expect((await db.as(viewer, (q) => q('select * from seat_assignments($1)', [s.match]))).rows).toHaveLength(2);
+    expect((await db.as(viewer, (q) => q('select * from seat_assignments($1, 3)', [s.match]))).rows).toHaveLength(2);
   });
 
   test.each([
@@ -47,7 +47,7 @@ describe('뷰어', () => {
     ['remove_guest', () => [admin]],
     ['set_match_capacity', () => [s.match, 5]],
     ['ensure_this_week_match', () => []],
-    ['update_settings', () => [1, '20:00', 10]],
+    ['update_settings', () => ['20:00', 10]],
     ['rename_member', () => [viewer, '새이름']],
     ['set_member_active', () => [admin, false]],
     ['set_member_admin', () => [viewer, true]],
@@ -64,7 +64,7 @@ describe('뷰어', () => {
   });
 });
 
-test('관리자가 확정한 뒤 시작, 인원, 점수, 종료, 되돌리기를 모두 한다', async () => {
+test('관리자가 확정한 뒤 시작, 3, 인원, 점수, 종료, 되돌리기를 모두 한다', async () => {
   await s.confirm();
   await s.rpc('start_match', s.match);
   await s.rpc('set_actual', s.match, viewer, 'present');

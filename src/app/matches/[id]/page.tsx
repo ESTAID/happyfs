@@ -13,7 +13,7 @@ import { Badge, BottomAction, ButtonLink, Section, Tabs } from '@/components/ui'
 import { kindFor, type PublicMatch } from '@/lib/match';
 import { messageFor, shareUrl } from '@/lib/messages';
 import { mapUrl } from '@/lib/place';
-import { formatKst } from '@/lib/time';
+import { matchWhen } from '@/lib/time';
 import { getLineup, getMatch, getMemberMatch, getQuarters, getViewer, type MemberMatch } from '@/server/queries';
 import { matchMetadata } from './metadata';
 
@@ -38,7 +38,7 @@ export default async function MatchPage({ params }: Props) {
       <header className="px-1 pt-2 pb-4">
         <Badge status={match.status} />
         <h1 className="mt-2 text-[1.625rem] leading-snug font-bold">{match.opponentName ? `happyfs vs ${match.opponentName}` : '이번 주 경기'}</h1>
-        <p className="mt-1 text-lg">{formatKst(match.startsAt, match.endsAt)}</p>
+        <p className="mt-1 text-lg">{matchWhen(match)}</p>
         {match.status === 'confirmed' ? (
           <p className="text-muted">
             참석 예정 {match.headcount}명{match.guestCount ? ` (용병 ${match.guestCount}명 포함)` : ''}
@@ -92,8 +92,8 @@ async function MemberArea({ match, meId, isAdmin }: { match: PublicMatch; meId: 
   return (
     <>
       {match.status === 'voting' ? (
-        <Section title="이번 주에 오시나요?">
-          <VotePanel matchId={match.id} meId={meId} attendees={data.attendees} guests={data.guests} capacity={data.capacity} />
+        <Section title="이번 주 언제 오시나요?">
+          <VotePanel matchId={match.id} meId={meId} days={data.days} capacity={data.capacity} />
         </Section>
       ) : null}
       {match.status === 'confirmed' ? (
@@ -142,12 +142,12 @@ function AdminArea({ match, data }: { match: PublicMatch; data: MemberMatch }) {
         />
       ) : null}
       <Section>
-        {status !== 'voting' && status !== 'cancelled' ? <MatchEdit match={match} opponents={data.opponents} venues={data.venues} /> : null}
+        {status !== 'voting' && status !== 'cancelled' ? <MatchEdit match={match} opponents={data.opponents} venues={data.venues} defaultStart={data.defaultStart} /> : null}
         <StatusRows matchId={match.id} status={status} />
         <HistoryPanel log={data.log} />
       </Section>
       {status === 'voting' ? (
-        <BottomAction><MatchConfirm match={match} opponents={data.opponents} venues={data.venues} /></BottomAction>
+        <BottomAction><MatchConfirm match={match} opponents={data.opponents} venues={data.venues} defaultStart={data.defaultStart} /></BottomAction>
       ) : null}
       {status === 'confirmed' || status === 'playing' ? (
         <BottomAction><NextStep matchId={match.id} status={status} /></BottomAction>

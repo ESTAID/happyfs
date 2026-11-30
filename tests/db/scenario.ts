@@ -10,7 +10,7 @@ export interface Scenario {
   confirm: () => Promise<unknown>;
 }
 
-const INFO = ['상대팀', '2026-12-06T09:00:00Z', '풋살파크 2구장', '서울시 주소', '', null];
+const INFO = ['상대팀', '2026-12-02T09:00:00Z', '풋살파크 2구장', '서울시 주소', '', null];
 
 /** 값이 null이면 투표하지 않은 회원이다. 첫 회원이 관리자이고 모든 작업을 한다. */
 export async function votedMatch(
@@ -23,8 +23,8 @@ export async function votedMatch(
   // PGlite 시계는 ms 단위라 응답 순서가 겹칠 수 있어 시각을 고정한다.
   for (const [i, [name, choice]] of Object.entries(votes).entries()) {
     if (!choice) continue;
-    await db.rpc(ids[name]!, 'cast_vote', match, choice);
-    await db.admin('update votes set seat_since=$3 where match_id=$1 and member_id=$2 and seat_since is not null', [
+    await db.rpc(ids[name]!, 'cast_vote', match, 3, choice);
+    await db.admin('update votes set seat_since=$3 where match_id=$1 and member_id=$2 and day=3 and seat_since is not null', [
       match, ids[name], new Date(Date.UTC(2026, 10, 1, 2, i)).toISOString(),
     ]);
   }

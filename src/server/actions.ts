@@ -72,8 +72,8 @@ export async function ensureThisWeekMatch() {
   return callRpc('ensure_this_week_match');
 }
 
-export async function castVote(match: string, choice: Choice) {
-  return callRpc('cast_vote', { p_match: match, p_choice: choice });
+export async function castVote(match: string, day: number, choice: Choice) {
+  return callRpc('cast_vote', { p_match: match, p_day: day, p_choice: choice });
 }
 
 export async function addGuest(match: string, formData: FormData): Promise<ActionResult> {

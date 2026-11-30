@@ -5,7 +5,7 @@ import { kstInstant } from '@/lib/time';
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '시각을 확인해 주세요');
 const matchForm = z.object({
   opponent: z.string().trim().min(1, '상대 팀 이름을 입력해 주세요').max(40, '상대 팀 이름은 40자까지예요'),
-  date: z.iso.date('날짜를 확인해 주세요'),
+  date: z.iso.date('요일을 골라 주세요'),
   start: time,
   venue: z.string().trim().min(1, '구장 이름을 입력해 주세요').max(60, '구장 이름은 60자까지예요'),
   address: z.string().trim().max(200, '주소는 200자까지예요'),
@@ -13,7 +13,6 @@ const matchForm = z.object({
   placeId: z.union([z.literal(''), z.string().regex(PLACE_ID, '카카오맵 장소를 다시 골라 주세요')]).default(''),
 });
 const settingsForm = z.object({
-  weekday: z.coerce.number().int().min(0).max(6),
   start: time,
   capacity: z.coerce.number('정원을 숫자로 입력해 주세요').int().min(1, '정원은 1명 이상이에요').max(100, '정원은 100명까지예요'),
 });
@@ -45,6 +44,6 @@ export function readMatchForm(data: FormData): Parsed<Record<string, string | nu
 export function readSettingsForm(data: FormData): Parsed<Record<string, string | number>> {
   const form = parse(settingsForm, data);
   if (!form.ok) return form;
-  const { weekday, start, capacity } = form.value;
-  return { ok: true, value: { p_weekday: weekday, p_start: start, p_capacity: capacity } };
+  const { start, capacity } = form.value;
+  return { ok: true, value: { p_start: start, p_capacity: capacity } };
 }

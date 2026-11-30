@@ -55,14 +55,19 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await pageA.goto('/');
   await confirm(pageA, '이번 주 투표 열기');
   await pageA.getByRole('link', { name: '참석 투표하기' }).click();
-  await expect(pageA.getByRole('heading', { name: '이번 주에 오시나요?' })).toBeVisible();
+  await expect(pageA.getByRole('heading', { name: '이번 주 언제 오시나요?' })).toBeVisible();
   const url = pageA.url();
 
-  for (const [page, choice] of [[pageA, '참석'], [pageB, '불참'], [pageC, '늦참']] as const) {
+  const day = (page: Page, name: string) => page.getByRole('group', { name: new RegExp(`^${name} .* 내 참석 투표$`) });
+  for (const [page, wed, mon] of [[pageA, '참석', '불참'], [pageB, '불참', '참석'], [pageC, '늦참', '참석']] as const) {
     await page.goto(url);
-    await page.getByRole('button', { name: choice, exact: true }).click();
-    await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    for (const [name, choice] of [['수', wed], ['월', mon]]) {
+      await day(page, name!).getByRole('button', { name: choice, exact: true }).click();
+      await expect(day(page, name!).getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    }
   }
+  await pageA.reload();
+  await expect(pageA.getByRole('region', { name: /^월 / })).toContainText('확정 2명');
 
   // 뷰어에게는 투표만 있고 관리 버튼이 없다.
   for (const name of ['매칭 확정하기', '경기 취소', '용병 추가', /^정원/]) await expect(pageB.getByRole('button', { name })).toHaveCount(0);
@@ -72,7 +77,8 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await pageA.getByRole('button', { name: '용병 추가' }).click();
   await pageA.getByLabel('용병 이름').fill('비밀용병');
   await pageA.getByRole('button', { name: '추가하기' }).click();
-  await expect(pageA.getByRole('list', { name: '확정' })).toContainText('비밀용병');
+  await pageA.getByRole('region', { name: /^수 / }).getByText('명단 보기').click();
+  await expect(pageA.getByRole('region', { name: /^수 / }).getByRole('list', { name: '확정' })).toContainText('비밀용병');
   await pageA.screenshot({ path: info.outputPath('voting.png') });
   await noSideScroll(pageA);
 
@@ -81,6 +87,7 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   await expect(pageA.getByRole('button', { name: '매칭 확정하고 투표 닫기' })).toBeInViewport({ ratio: 1 });
   await pageA.screenshot({ path: info.outputPath('sheet.png'), animations: 'disabled' });
   await expect(pageA.getByLabel('시작 시각')).toHaveValue('20:00');
+  await pageA.getByLabel('요일').selectOption({ index: 3 });
   await pageA.getByLabel('상대 팀').fill('한강FS');
   await pageA.getByLabel('구장').fill('풋살파크 2구장');
   await pageA.getByRole('button', { name: '카카오맵에서 찾기' }).click();
@@ -98,9 +105,9 @@ test('투표부터 결과까지 진행하고 투표와 실제 참석을 따로 �
   expect(JSON.stringify((await db.admin('select * from venues')).rows)).not.toContain('시험용');
 
   // 투표 화면을 열어 둔 회원이 뒤늦게 눌러도 바뀌지 않는다.
-  await pageB.getByRole('button', { name: '참석', exact: true }).click();
+  await day(pageB, '수').getByRole('button', { name: '참석', exact: true }).click();
   await expect(pageB.getByRole('alert').first()).toContainText('지금 경기 상태에서는 할 수 없어요');
-  expect((await db.one('select choice from votes where member_id=$1', [b])).choice).toBe('absent');
+  expect((await db.one('select choice from votes where member_id=$1 and day=3', [b])).choice).toBe('absent');
 
   await confirm(pageA, '경기 시작');
   await pageA.getByRole('tab', { name: '인원' }).click();
@@ -214,8 +221,8 @@ test('글꼴은 쓰는 글자만 받아 1MB를 넘지 않는다', async ({ page 
 
 test('작은 휴대폰에서도 점수와 인원을 누를 수 있다', async ({ browser }, info) => {
   const id = await db.member('작은화면', 'active', true);
-  const match = await db.match({ week_start: '2030-01-07', starts_at: '2030-01-13T09:00:00Z', ends_at: '2030-01-13T11:00:00Z' });
-  await db.rpc(id, 'save_match_info', match, '아주긴이름의상대풋살팀', '2030-01-13T09:00:00Z', '구장', '주소', '', null);
+  const match = await db.match({ week_start: '2030-01-07', starts_at: null, ends_at: null });
+  await db.rpc(id, 'save_match_info', match, '아주긴이름의상대풋살팀', '2030-01-09T09:00:00Z', '구장', '주소', '', null);
   await db.rpc(id, 'start_match', match);
   const page = await login(browser, id);
   await page.setViewportSize({ width: 320, height: 568 });

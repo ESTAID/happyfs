@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { publicClient, userClient } from '@/lib/supabase/server';
 import type { Actual, Choice, PublicMatch, Quarter } from '@/lib/match';
+import { voteDays } from '@/lib/time';
 
 export interface Viewer {
   userId: string | null;
@@ -33,8 +34,8 @@ interface PublicMatchRow {
   id: string;
   week_start: string;
   status: PublicMatch['status'];
-  starts_at: string;
-  ends_at: string;
+  starts_at: string | null;
+  ends_at: string | null;
   opponent_name: string | null;
   venue_name: string | null;
   venue_address: string | null;
@@ -106,17 +107,14 @@ export async function listMembers(): Promise<MemberRow[]> {
 }
 
 export interface Settings {
-  weekday: number;
   start: string;
   capacity: number;
 }
 
 export async function getSettings(): Promise<Settings | null> {
   const supabase = await userClient();
-  const [s] = rows<{ weekday: number; start_time: string; capacity: number }>(
-    await supabase.from('settings').select('weekday,start_time,capacity'),
-  );
-  return s ? { weekday: s.weekday, start: s.start_time.slice(0, 5), capacity: s.capacity } : null;
+  const [s] = rows<{ start_time: string; capacity: number }>(await supabase.from('settings').select('start_time,capacity'));
+  return s ? { start: s.start_time.slice(0, 5), capacity: s.capacity } : null;
 }
 
 export type Assignment = 'confirmed' | 'waiting' | 'none';
@@ -151,8 +149,20 @@ export interface Venue {
   placeId: string | null;
 }
 
+export interface VoteDay {
+  day: number;
+  date: string;
+  label: string;
+  attendees: Attendee[];
+  guests: Guest[];
+}
+
 export interface MemberMatch {
   capacity: number;
+  defaultStart: string;
+  /** 투표 중일 때 월~목 요일별 응답. */
+  days: VoteDay[];
+  /** 투표가 닫힌 뒤 확정 요일의 명단. */
   attendees: Attendee[];
   guests: Guest[];
   quarters: (Quarter & { version: number })[];
@@ -166,10 +176,10 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
   const supabase = await userClient();
   const voting = match.status === 'voting';
   const id = match.id;
-  const [own, members, votes, rosters, parts, guests, quarters, opponents, venues, log, votelog, seats] = await Promise.all([
+  const [own, members, votes, rosters, parts, guests, quarters, opponents, venues, log, votelog, settings, ...daySeats] = await Promise.all([
     supabase.from('matches').select('capacity').eq('id', id),
     supabase.from('members').select('id,name,status,is_admin').order('name'),
-    supabase.from('votes').select('member_id,choice').eq('match_id', id),
+    supabase.from('votes').select('member_id,day,choice').eq('match_id', id),
     supabase.from('match_rosters').select('member_id,vote,assignment').eq('match_id', id),
     supabase.from('participations').select('member_id,actual').eq('match_id', id),
     supabase.from('guests').select('id,name,assignment,actual').eq('match_id', id).order('added_at'),
@@ -178,36 +188,42 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
     supabase.from('venues').select('name,address,place_id').order('name'),
     supabase.from('change_log').select('id,created_at,actor_id,action,before,after').eq('match_id', id)
       .order('id', { ascending: false }).limit(50),
-    supabase.from('vote_history').select('id,created_at,member_id,old_choice,new_choice').eq('match_id', id)
+    supabase.from('vote_history').select('id,created_at,member_id,day,old_choice,new_choice').eq('match_id', id)
       .order('id', { ascending: false }).limit(50),
-    supabase.rpc('seat_assignments', { p_match: id }),
+    supabase.from('settings').select('start_time'),
+    ...(voting ? voteDays(match.weekStart).map((d) => supabase.rpc('seat_assignments', { p_match: id, p_day: d.day })) : []),
   ]);
 
   const memberRows = rows<MemberRow>(members);
   const names = new Map(memberRows.map((m) => [m.id, m.name]));
-  const voteOf = new Map(rows<{ member_id: string; choice: Choice }>(votes).map((v) => [v.member_id, v.choice]));
+  const voteRows = rows<{ member_id: string; day: number; choice: Choice }>(votes);
   const rosterOf = new Map(
     rows<{ member_id: string; vote: Choice | null; assignment: Assignment }>(rosters).map((r) => [r.member_id, r]),
   );
   const actualOf = new Map(rows<{ member_id: string; actual: Actual }>(parts).map((p) => [p.member_id, p.actual]));
-  const seatRows = rows<{ kind: string; id: string; assignment: 'confirmed' | 'waiting' }>(seats);
-  const seatOf = new Map(seatRows.map((s) => [s.id, s.assignment]));
-  const order = new Map(seatRows.map((s, i) => [s.id, i]));
+  const guestRows = rows<{ id: string; name: string; assignment: 'confirmed' | 'waiting' | null; actual: Actual | null }>(guests);
 
   const attendees = memberRows
     .filter((m) => m.status === 'active' || rosterOf.has(m.id) || actualOf.has(m.id))
     .map((m): Attendee => {
       const roster = rosterOf.get(m.id);
-      return {
-        id: m.id,
-        name: m.name,
-        choice: voting ? (voteOf.get(m.id) ?? null) : (roster?.vote ?? null),
-        assignment: voting ? (seatOf.get(m.id) ?? 'none') : (roster?.assignment ?? 'none'),
-        actual: actualOf.get(m.id) ?? null,
-      };
+      return { id: m.id, name: m.name, choice: roster?.vote ?? null, assignment: roster?.assignment ?? 'none', actual: actualOf.get(m.id) ?? null };
     });
-  // 투표 중에는 대기 순번이 보이도록 응답한 순서로 놓는다.
-  if (voting) attendees.sort((x, y) => (order.get(x.id) ?? 1e6) - (order.get(y.id) ?? 1e6));
+
+  const days = !voting ? [] : voteDays(match.weekStart).map((d, i): VoteDay => {
+    const seatRows = rows<{ kind: string; id: string; assignment: 'confirmed' | 'waiting' }>(daySeats[i]!);
+    const seatOf = new Map(seatRows.map((s) => [s.id, s.assignment]));
+    const order = new Map(seatRows.map((s, n) => [s.id, n]));
+    const choiceOf = new Map(voteRows.filter((v) => v.day === d.day).map((v) => [v.member_id, v.choice]));
+    return {
+      ...d,
+      // 대기 순번이 보이도록 응답한 순서로 놓는다.
+      attendees: memberRows.filter((m) => m.status === 'active')
+        .map((m): Attendee => ({ id: m.id, name: m.name, choice: choiceOf.get(m.id) ?? null, assignment: seatOf.get(m.id) ?? 'none', actual: null }))
+        .sort((x, y) => (order.get(x.id) ?? 1e6) - (order.get(y.id) ?? 1e6)),
+      guests: guestRows.map((g) => ({ id: g.id, name: g.name, actual: g.actual, assignment: seatOf.get(g.id) ?? 'confirmed' })),
+    };
+  });
 
   const changes = rows<{
     id: number; created_at: string; actor_id: string | null; action: string;
@@ -215,19 +231,18 @@ export async function getMemberMatch(match: PublicMatch): Promise<MemberMatch> {
   }>(log).map((l): LogEntry => ({
     id: l.id, at: l.created_at, actor: names.get(l.actor_id ?? '') ?? '알 수 없음', action: l.action, before: l.before, after: l.after,
   }));
-  const voteChanges = rows<{ id: number; created_at: string; member_id: string; old_choice: string | null; new_choice: string }>(votelog)
+  const voteChanges = rows<{ id: number; created_at: string; member_id: string; day: number | null; old_choice: string | null; new_choice: string }>(votelog)
     .map((v): LogEntry => ({
       id: -v.id, at: v.created_at, actor: names.get(v.member_id) ?? '알 수 없음', action: 'cast_vote',
-      before: { choice: v.old_choice }, after: { choice: v.new_choice },
+      before: { choice: v.old_choice }, after: { choice: v.new_choice, day: v.day },
     }));
 
   return {
     capacity: rows<{ capacity: number }>(own)[0]?.capacity ?? 0,
+    defaultStart: rows<{ start_time: string }>(settings)[0]?.start_time.slice(0, 5) ?? '20:00',
+    days,
     attendees,
-    guests: rows<{ id: string; name: string; assignment: 'confirmed' | 'waiting' | null; actual: Actual | null }>(guests).map((g) => ({
-      id: g.id, name: g.name, actual: g.actual,
-      assignment: (voting ? seatOf.get(g.id) : g.assignment) ?? 'confirmed',
-    })),
+    guests: guestRows.map((g) => ({ id: g.id, name: g.name, actual: g.actual, assignment: g.assignment ?? 'confirmed' })),
     quarters: rows<{ number: number; our_score: number; their_score: number; version: number }>(quarters).map((q) => ({
       number: q.number, ourScore: q.our_score, theirScore: q.their_score, version: q.version,
     })),

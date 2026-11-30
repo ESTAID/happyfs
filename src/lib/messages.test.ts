@@ -1,6 +1,6 @@
 import { kindFor, outcome, type PublicMatch, type Quarter } from './match';
 import { messageFor, ogText, shareUrl } from './messages';
-import { endTime, formatKst, kstInstant, toKstFields } from './time';
+import { endTime, formatKst, kstInstant, matchWhen, toKstFields, voteDays } from './time';
 
 const confirmed: PublicMatch = {
   id: 'm1', weekStart: '2026-11-30', status: 'confirmed',
@@ -9,7 +9,7 @@ const confirmed: PublicMatch = {
   revision: 3, ourScore: null, theirScore: null, headcount: 12, guestCount: 2,
 };
 const finished: PublicMatch = { ...confirmed, status: 'finished', ourScore: 9, theirScore: 7 };
-const voting: PublicMatch = { ...confirmed, status: 'voting', opponentName: null, venueName: null, venueAddress: null, headcount: null, guestCount: null };
+const voting: PublicMatch = { ...confirmed, status: 'voting', startsAt: null, endsAt: null, opponentName: null, venueName: null, venueAddress: null, headcount: null, guestCount: null };
 const quarters: Quarter[] = [
   { number: 1, ourScore: 2, theirScore: 1 },
   { number: 2, ourScore: 3, theirScore: 3 },
@@ -50,7 +50,7 @@ describe('승패', () => {
 
 describe('OG', () => {
   test('투표 중', () => {
-    expect(ogText(voting)).toEqual({ title: '이번 주 참석 투표', description: '12/6(일) 18:00–20:00 · happyfs' });
+    expect(ogText(voting)).toEqual({ title: '이번 주 참석 투표', description: '11/30(월)~12/3(목) · happyfs' });
   });
   test('매칭 확정', () => {
     expect(ogText(confirmed)).toEqual({
@@ -71,7 +71,7 @@ describe('OG', () => {
 describe('카카오톡 글', () => {
   test('투표 알림', () => {
     expect(messageFor('vote_open', voting, [], url)).toEqual({
-      title: '[happyfs] 이번 주 참석 투표', body: '12/6(일) 18:00–20:00\n참석, 늦참, 불참을 눌러 주세요.', url,
+      title: '[happyfs] 이번 주 참석 투표', body: '11/30(월)~12/3(목)\n요일마다 참석, 늦참, 불참을 눌러 주세요.', url,
     });
   });
   test('매칭 완료에는 인원수만 있고 이름은 없다', () => {
@@ -90,5 +90,26 @@ describe('카카오톡 글', () => {
   });
   test('공유 주소에 개정번호를 붙인다', () => {
     expect(shareUrl('https://happyfs.example/', confirmed)).toBe(url);
+  });
+});
+
+describe('요일별 투표', () => {
+  test('그 주 월~목 날짜를 만든다', () => {
+    expect(voteDays('2026-11-30')).toEqual([
+      { day: 1, date: '2026-11-30', label: '월 11/30' },
+      { day: 2, date: '2026-12-01', label: '화 12/1' },
+      { day: 3, date: '2026-12-02', label: '수 12/2' },
+      { day: 4, date: '2026-12-03', label: '목 12/3' },
+    ]);
+  });
+  test('투표 중에는 일시 대신 월~목을 보여 준다', () => {
+    expect(matchWhen(voting)).toBe('11/30(월)~12/3(목)');
+    expect(matchWhen({ ...voting, startsAt: '2026-12-02T11:00:00Z', endsAt: '2026-12-02T13:00:00Z' })).toBe('11/30(월)~12/3(목)');
+    expect(matchWhen(confirmed)).toBe('12/6(일) 18:00–20:00');
+  });
+  test('투표 글과 OG에 월~목을 적는다', () => {
+    expect(messageFor('vote_open', voting, [], url).body).toBe('11/30(월)~12/3(목)\n요일마다 참석, 늦참, 불참을 눌러 주세요.');
+    expect(ogText(voting)).toEqual({ title: '이번 주 참석 투표', description: '11/30(월)~12/3(목) · happyfs' });
+    expect(ogText({ ...voting, status: 'cancelled' })).toEqual({ title: '경기 취소', description: '11/30(월)~12/3(목)' });
   });
 });

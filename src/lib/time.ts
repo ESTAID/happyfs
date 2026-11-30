@@ -40,3 +40,22 @@ export function formatStamp(iso: string): string {
   const p = parts(iso);
   return `${Number(p.month)}/${Number(p.day)} ${p.hour}:${p.minute}`;
 }
+
+const DAY_NAMES = ['월', '화', '수', '목'];
+
+/** 투표하는 그 주 월~목. day는 1(월)부터 4(목)까지다. */
+export function voteDays(weekStart: string): { day: number; date: string; label: string }[] {
+  return DAY_NAMES.map((name, i) => {
+    const d = new Date(`${weekStart}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    return { day: i + 1, date: d.toISOString().slice(0, 10), label: `${name} ${d.getUTCMonth() + 1}/${d.getUTCDate()}` };
+  });
+}
+
+/** 투표 중이거나 일시가 없으면 그 주 월~목을, 아니면 경기 일시를 보여 준다. */
+export function matchWhen(m: { status: string; weekStart: string; startsAt: string | null; endsAt: string | null }): string {
+  if (m.status !== 'voting' && m.startsAt && m.endsAt) return formatKst(m.startsAt, m.endsAt);
+  const [mon, , , thu] = voteDays(m.weekStart);
+  const short = (label: string) => `${label.split(' ')[1]}(${label.split(' ')[0]})`;
+  return `${short(mon!.label)}~${short(thu!.label)}`;
+}

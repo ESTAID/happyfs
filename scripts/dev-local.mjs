@@ -23,16 +23,19 @@ const day = (offset) => new Date(monday.getTime() + offset * 86400_000).toISOStr
 
 // 지난주: 불참으로 투표한 이두리가 실제로 온 경기
 const past = (await db.one('select create_week_match($1) id', [day(-7)])).id;
-for (const [i, choice] of ['attend', 'absent', 'late', 'attend', 'attend'].entries()) await db.rpc(ids[i], 'cast_vote', past, choice);
-await db.rpc(ids[0], 'save_match_info', past, ...info(day(-1)));
+for (const [i, choice] of ['attend', 'absent', 'late', 'attend', 'attend'].entries()) await db.rpc(ids[i], 'cast_vote', past, 3, choice);
+await db.rpc(ids[0], 'save_match_info', past, ...info(day(-5)));
 await db.rpc(ids[0], 'start_match', past);
 await db.rpc(ids[0], 'set_actual', past, ids[1], 'present');
 for (const [i, [our, their]] of [[2, 1], [3, 3], [4, 3], [0, 0]].entries()) await db.rpc(ids[0], 'set_quarter', past, i + 1, our, their, 1);
 await db.rpc(ids[0], 'finish_match', past);
 
-// 이번 주: 투표 중
+// 이번 주: 요일별 투표 중
 const current = (await db.one('select create_week_match($1) id', [day(0)])).id;
-for (const [i, choice] of ['attend', 'late', 'absent'].entries()) await db.rpc(ids[i + 1], 'cast_vote', current, choice);
+for (const [i, choice] of ['attend', 'late', 'absent'].entries()) {
+  await db.rpc(ids[i + 1], 'cast_vote', current, 2, choice);
+  await db.rpc(ids[i + 1], 'cast_vote', current, 3, 'attend');
+}
 
 const next = spawn('pnpm', ['exec', 'next', 'dev', '-H', 'localhost', '-p', String(PORT)], {
   stdio: 'inherit',
