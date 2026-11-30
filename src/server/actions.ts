@@ -86,6 +86,14 @@ export async function issueBotLinkCode(): Promise<ActionResult & { code?: string
   return { ok: true, code: data as string };
 }
 
+/** 단체방에서 연결 코드를 보냈는지 화면이 묻는다. 봇은 답장하지 않으므로 이 값이 유일한 확인이다. */
+export async function checkBotLink(): Promise<boolean> {
+  const supabase = await userClient();
+  const { data, error } = await supabase.rpc('my_bot_link');
+  if (error) console.error('rpc my_bot_link failed', error.code);
+  return data === true;
+}
+
 export async function castVote(match: string, day: number, choice: Choice) {
   return callRpc('cast_vote', { p_match: match, p_day: day, p_choice: choice });
 }
