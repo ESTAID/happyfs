@@ -5,7 +5,7 @@ import { thisMonday } from '@/lib/time';
 import { findVotingMatch } from '@/server/queries';
 
 /**
- * 월요일 13·14·15시(KST)에 Vercel cron이 부른다. 이번 주 투표를 하지 않은 회원만 멘션한다.
+ * 월요일 13·14·15시(KST)에 Supabase 예약 작업(pg_cron + pg_net)이 부른다. 설정은 README의 봇 투표 절. 이번 주 투표를 하지 않은 회원만 멘션한다.
  * 모두 투표했으면 보내지 않는다.
  */
 export async function GET(request: Request) {

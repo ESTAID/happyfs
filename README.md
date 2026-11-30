@@ -119,7 +119,7 @@ update public.members set is_admin = true where id = (
 
 ### 봇 투표
 
-회원은 단체방에서 `@봇이름 투표 화 목`(참석할 요일), `@봇이름 투표 불참`으로 투표한다. 화·수·목만 받고 다시 보내면 앞의 투표를 덮어쓴다. 봇은 답장하지 않고 형식이 틀린 글은 무시한다. 월요일 13·14·15시(KST)에 cron이 `/api/vote-remind`를 불러 투표하지 않은 회원만 멘션한다.
+회원은 단체방에서 `@봇이름 투표 화 목`(참석할 요일), `@봇이름 투표 불참`으로 투표한다. 화·수·목만 받고 다시 보내면 앞의 투표를 덮어쓴다. 봇은 답장하지 않고 형식이 틀린 글은 무시한다. 월요일 13·14·15시(KST)에 Supabase 예약 작업이 `/api/vote-remind`를 불러 투표하지 않은 회원만 멘션한다.
 
 1. 카카오 개발자 사이트의 봇 설정에서 웹훅 주소를 `https://<배포 주소>/api/kakao-bot`로 등록하고 커스텀 헤더 `x-happyfs-secret`에 임의의 긴 값을 넣는다. 같은 값을 `KAKAO_BOT_WEBHOOK_SECRET`에 넣는다. 웹훅을 등록하면 게이트웨이로는 이벤트를 받을 수 없다.
 2. 임의의 긴 값을 `BOT_DB_SECRET`에 넣고 SQL Editor에서 같은 값을 등록한다. 봇이 부르는 DB 함수는 이 값이 맞을 때만 동작한다.
@@ -133,7 +133,16 @@ update public.members set is_admin = true where id = (
 3. 단체방에 보이는 봇 이름을 `KAKAO_BOT_NAME`에 넣는다. 안내 문구의 `@봇이름`에 쓴다.
 4. 회원은 웹의 설정 화면에서 연결 코드를 받아 단체방에 `@봇이름 연결 123456`을 보낸다. 연결하지 않은 회원의 투표는 저장되지 않고, 알림에서는 멘션 대신 이름만 적힌다.
 
-Vercel 무료 플랜의 cron은 하루 한 번만 돌고 정한 시간 안 아무 때나 실행될 수 있다. 13·14·15시 알림이 모두 돌려면 유료 플랜이 필요할 수 있으니 배포 뒤 확인한다.
+5. Vercel 무료 플랜은 하루에 한 번보다 자주 도는 cron이 있으면 배포를 거절하므로 미투표자 알림은 Supabase에서 예약한다. Database → Extensions에서 `pg_cron`과 `pg_net`을 켜고 SQL Editor에서 한 번 실행한다. 비밀값이 들어가므로 migration에 넣지 않는다.
+
+   ```sql
+   select cron.schedule('vote-remind', '0 4-6 * * 1', $$
+     select net.http_get(
+       url := 'https://<배포 주소>/api/vote-remind',
+       headers := jsonb_build_object('authorization', 'Bearer <CRON_SECRET>')
+     )
+   $$);
+   ```
 
 ## 백업
 

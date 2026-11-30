@@ -1,7 +1,6 @@
 {
   "crons": [
     { "path": "/api/keepalive", "schedule": "0 0 * * *" },
-    { "path": "/api/vote-open", "schedule": "0 2 * * 1" },
-    { "path": "/api/vote-remind", "schedule": "0 4-6 * * 1" }
+    { "path": "/api/vote-open", "schedule": "0 2 * * 1" }
   ]
 }
