@@ -41,6 +41,13 @@ export function formatStamp(iso: string): string {
   return `${Number(p.month)}/${Number(p.day)} ${p.hour}:${p.minute}`;
 }
 
+/** Asia/Seoul 기준 이번 주 월요일(YYYY-MM-DD). */
+export function thisMonday(now = Date.now()): string {
+  const kst = new Date(now + 9 * 60 * 60 * 1000);
+  kst.setUTCDate(kst.getUTCDate() - ((kst.getUTCDay() + 6) % 7));
+  return kst.toISOString().slice(0, 10);
+}
+
 const DAY_NAMES = ['월', '화', '수', '목'];
 
 /** 투표하는 그 주 월~목. day는 1(월)부터 4(목)까지다. */

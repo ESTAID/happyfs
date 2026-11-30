@@ -71,9 +71,11 @@ E2E는 실제 migration을 올린 PGlite 앞에 Supabase API를 흉내 낸 서�
 | `NEXT_PUBLIC_SITE_URL` | 배포 주소 |
 | `NEXT_PUBLIC_KAKAO_JS_KEY` | 카카오 JavaScript 키 |
 | `KAKAO_REST_API_KEY` | 카카오 REST API 키 (서버 전용, 구장 검색) |
-| `CRON_SECRET` | DB 멈춤 방지 요청에 쓸 긴 임의 문자열 |
+| `CRON_SECRET` | cron 요청에 쓸 긴 임의 문자열 |
+| `KAKAO_BOT_TOKEN` | 카카오톡 봇 인증 토큰 (서버 전용, Secret) |
+| `KAKAO_BOT_GROUP_KEY` | 알림을 받을 채팅방의 `botGroupKey` |
 
-`vercel.json`의 cron이 하루 한 번 `/api/keepalive`를 부른다.
+`vercel.json`의 cron이 하루 한 번 `/api/keepalive`를, 월요일 11시(KST)에 `/api/vote-open`을 부른다. Hobby 요금제의 cron은 정한 시각부터 1시간 안 어느 때에 실행된다.
 
 ### 배포 전 확인
 
@@ -102,13 +104,15 @@ update public.members set is_admin = true where id = (
 
 ## 카카오톡 봇 연결
 
-지금은 공유 버튼만 동작한다. 봇을 연결할 위치는 주석으로 남겨 두었다.
+월요일 투표 알림만 봇으로 보낸다. `/api/vote-open`이 이번 주 투표 중인 경기를 찾아 `src/lib/notify.ts`의 `sendToKakaoBot`으로 보낸다. 경기가 아직 없으면 3초 간격으로 세 번까지 다시 찾는다.
 
-- `src/server/actions.ts`: 매칭 완료, 경기 결과
-- `supabase/migrations/0005_cron.sql`: 월요일 투표 알림
-- `src/lib/notify.ts`: 보내는 함수
+1. [카카오 개발자 사이트](https://developers.kakao.com)의 앱 → 카카오톡 봇에서 봇을 만들고 인증 토큰을 `KAKAO_BOT_TOKEN`에 넣는다.
+2. 알림을 받을 채팅방에 봇을 초대한다.
+3. 방 키를 얻는다. 봇은 자기를 멘션한 메시지만 받으므로 그 방에서 `@봇이름`으로 한 줄 보내고, 게이트웨이(`wss://bot-gateway.kakao.com/gateway`)나 웹훅으로 받은 `MESSAGE_CREATE`의 `botGroupKey`(`bg2_`로 시작)를 `KAKAO_BOT_GROUP_KEY`에 넣는다. 카카오톡 앱의 채팅방 번호와는 다른 값이고 봇마다 다르다.
 
-`outbox`에는 봇을 연결하기 전의 기록도 `pending`으로 남아 있다. 봇을 켤 때는 켠 시각 이후에 만들어진 것만 보낸다.
+보낸 기록은 남기지 않는다. 서버는 anon 키만 써서 `outbox`에 쓸 수 없으므로 `outbox`의 `vote_open`은 `pending`으로 남는다. cron이 두 번 실행되면 두 번 보낸다.
+
+매칭 완료, 경기 결과는 아직 봇으로 보내지 않는다. 붙일 위치는 `src/server/actions.ts`에 주석으로 남겨 두었다.
 
 ## 백업
 

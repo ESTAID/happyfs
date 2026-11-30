@@ -1,6 +1,6 @@
 import { kindFor, outcome, type PublicMatch, type Quarter } from './match';
 import { messageFor, ogText, shareUrl } from './messages';
-import { endTime, formatKst, kstInstant, matchWhen, toKstFields, voteDays } from './time';
+import { endTime, formatKst, kstInstant, matchWhen, thisMonday, toKstFields, voteDays } from './time';
 
 const confirmed: PublicMatch = {
   id: 'm1', weekStart: '2026-11-30', status: 'confirmed',
@@ -18,6 +18,15 @@ const quarters: Quarter[] = [
 const url = 'https://happyfs.example/matches/m1?v=3';
 
 describe('시간', () => {
+  test.each([
+    ['2026-11-30T02:00:05Z', '2026-11-30'], // 월요일 11시 KST
+    ['2026-11-29T15:00:00Z', '2026-11-30'], // 월요일 0시 KST, UTC로는 아직 일요일
+    ['2026-11-29T14:59:59Z', '2026-11-23'], // 일요일 23:59 KST
+    ['2026-12-03T10:00:00Z', '2026-11-30'], // 목요일
+  ])('%s의 KST 이번 주 월요일은 %s다', (now, monday) => {
+    expect(thisMonday(Date.parse(now))).toBe(monday);
+  });
+
   test('입력한 시각을 KST로 해석한다', () => {
     expect(kstInstant('2026-12-06', '20:00')).toBe('2026-12-06T11:00:00.000Z');
   });

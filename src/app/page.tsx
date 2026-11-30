@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ConfirmButton } from '@/components/confirm-button';
 import { Badge, ButtonLink, PageTitle } from '@/components/ui';
 import { outcome, type MatchStatus, type PublicMatch } from '@/lib/match';
-import { matchWhen } from '@/lib/time';
+import { matchWhen, thisMonday } from '@/lib/time';
 import { ensureThisWeekMatch } from '@/server/actions';
 import { getViewer, listMatches } from '@/server/queries';
 
@@ -15,13 +15,6 @@ const TODO: Record<MatchStatus, string> = {
   finished: '결과 보기',
   cancelled: '자세히 보기',
 };
-
-/** Asia/Seoul 기준 이번 주 월요일. */
-function thisMonday(): string {
-  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  kst.setUTCDate(kst.getUTCDate() - ((kst.getUTCDay() + 6) % 7));
-  return kst.toISOString().slice(0, 10);
-}
 
 function title(m: PublicMatch): string {
   if (m.opponentName) return `happyfs vs ${m.opponentName}`;

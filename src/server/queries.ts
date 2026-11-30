@@ -74,6 +74,18 @@ export const getMatch = cache(async (id: string): Promise<PublicMatch | null> =>
   return row ? toMatch(row) : null;
 });
 
+/** 그 주에 투표 중인 경기. 없으면 null이다. */
+export async function findVotingMatch(weekStart: string): Promise<PublicMatch | null> {
+  const result = await publicClient()
+    .from('public_matches')
+    .select('*')
+    .eq('week_start', weekStart)
+    .eq('status', 'voting')
+    .limit(1);
+  const [row] = rows<PublicMatchRow>(result);
+  return row ? toMatch(row) : null;
+}
+
 export async function listMatches(): Promise<PublicMatch[]> {
   const result = await publicClient()
     .from('public_matches')
