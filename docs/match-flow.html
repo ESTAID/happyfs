@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>happyfs 매칭 플로우</title>
+<style>
+/* 한 열: 흐름도, 바뀌는 점, 정할 것. 색은 src/design/tokens.css를 따른다. */
+:root{--page:#f2f4f6;--surface:#fff;--ink:#191f28;--muted:#5a6472;--line:#e5e8eb;
+--font:"Pretendard Variable",-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.65 var(--font);word-break:keep-all}
+main{max-width:960px;margin:auto;padding:40px 16px 64px;display:grid;gap:40px}
+main>*{min-width:0}
+h1,h2,p,figure,ol{margin:0}
+h1{font-size:30px;line-height:1.3}h2{font-size:20px;margin-bottom:12px}
+.lead,figcaption{color:var(--muted)}figcaption{font-size:14px;margin-top:10px}
+.scroll{overflow-x:auto;background:var(--surface);border-radius:24px;padding:20px}
+svg{display:block;width:100%;min-width:800px;height:auto;font-family:var(--font);font-size:14px;color:var(--ink)}
+table{width:100%;min-width:560px;border-collapse:collapse}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child>*{border-bottom:0}thead th{color:var(--muted);font-size:14px}tbody th{white-space:nowrap}
+ol{padding-left:24px;display:grid;gap:12px;max-width:44em}
+</style>
+</head>
+<body><main>
+<header><h1>happyfs 매칭 플로우</h1>
+<p class="lead">회원은 카카오톡에서 봇 메시지의 버튼으로 투표하고 투표 결과는 웹에 저장된다. 매칭 정보는 웹에서 관리한다.</p></header>
+
+<figure>
+<div class="scroll" tabindex="0" role="region" aria-label="매칭 흐름도">
+<svg viewBox="0 0 900 980" role="img" aria-label="월요일 11시에 봇이 화, 수, 목, 불참 버튼이 있는 투표 메시지를 보낸다. 회원이 버튼을 누르면 웹에 투표가 저장된다. 13시부터 15시까지 매시 투표하지 않은 회원을 멘션한다. 투표완료를 입력하면 그 요일의 매칭이 생기고 관리자가 매칭완료를 누르면 봇이 매칭 정보를 보낸다.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="#f2f4f6"><rect x="5" y="0" width="215" height="980" rx="16"/><rect x="455" y="0" width="215" height="980" rx="16"/></g>
+<g text-anchor="middle" font-weight="700" font-size="16" fill="currentColor"><text x="112" y="34">카카오톡 단체방</text><text x="337" y="34">봇</text><text x="562" y="34">happyfs 웹</text><text x="787" y="34">관리자</text></g>
+<g fill="#fff" stroke="#191f28" stroke-width="1.5">
+<rect x="472" y="70" width="180" height="56" rx="12"/><rect x="247" y="70" width="180" height="56" rx="12"/><rect x="22" y="70" width="180" height="56" rx="12"/>
+<rect x="247" y="180" width="180" height="56" rx="12"/><rect x="472" y="180" width="180" height="56" rx="12"/>
+<rect x="472" y="290" width="180" height="56" rx="12"/><rect x="247" y="290" width="180" height="56" rx="12"/><rect x="22" y="290" width="180" height="56" rx="12"/>
+<rect x="247" y="400" width="180" height="56" rx="12"/><rect x="472" y="400" width="180" height="56" rx="12"/>
+<rect x="697" y="510" width="180" height="56" rx="12"/><rect x="697" y="620" width="180" height="56" rx="12"/><rect x="472" y="620" width="180" height="56" rx="12"/><rect x="472" y="730" width="180" height="56" rx="12"/><rect x="247" y="840" width="180" height="56" rx="12"/>
+</g>
+<g fill="#f3e828" stroke="#191f28" stroke-width="1.5"><rect x="22" y="180" width="180" height="56" rx="12"/><rect x="22" y="400" width="180" height="56" rx="12"/><rect x="697" y="730" width="180" height="56" rx="12"/><rect x="22" y="840" width="180" height="56" rx="12"/></g>
+<g text-anchor="middle" fill="#191f28">
+<text x="562" y="94">월 11:00</text><text x="562" y="114" font-size="13">예약 실행</text>
+<text x="337" y="103">1. 투표 메시지 발송</text>
+<text x="112" y="94">투표 메시지 도착</text><text x="112" y="114" font-size="13">화 · 수 · 목 · 불참</text>
+<text x="112" y="204" font-weight="700">2. 버튼 누름</text><text x="112" y="224" font-size="13">회원마다</text>
+<text x="337" y="213">투표 수신</text>
+<text x="562" y="213">회원 투표 저장</text>
+<text x="562" y="314">투표하지 않은</text><text x="562" y="334">회원 조회</text>
+<text x="337" y="323">3. 멘션 알림 발송</text>
+<text x="112" y="314">미투표자 멘션</text><text x="112" y="334" font-size="13">13 · 14 · 15시</text>
+<text x="112" y="424" font-weight="700">4. ‘투표완료 화’</text><text x="112" y="444" font-size="13">봇 멘션과 요일</text>
+<text x="337" y="433">입력 수신</text>
+<text x="562" y="424">화요일</text><text x="562" y="444">매칭 생성</text>
+<text x="787" y="543">5. 매칭 찾기</text>
+<text x="787" y="653">6. 매칭 정보 입력</text><text x="562" y="653">매칭 정보 저장</text>
+<text x="787" y="763" font-weight="700">7. ‘매칭완료’ 누름</text><text x="562" y="763">매칭완료로 변경</text>
+<text x="337" y="873">8. 매칭 메시지 발송</text>
+<text x="112" y="864" font-weight="700">매칭 정보 도착</text><text x="112" y="884" font-size="13">날짜·시간·장소·상대</text>
+</g>
+<g stroke="currentColor" stroke-width="1.5" fill="none">
+<path marker-end="url(#a)" d="M472 98H428"/><path marker-end="url(#a)" d="M247 98H203"/><path marker-end="url(#a)" d="M112 126V179"/>
+<path marker-end="url(#a)" d="M202 208H246"/><path marker-end="url(#a)" d="M427 208H471"/><path marker-end="url(#a)" d="M562 236V289"/>
+<path marker-end="url(#a)" d="M472 318H428"/><path marker-end="url(#a)" d="M247 318H203"/><path marker-end="url(#a)" d="M162 289V237" stroke-dasharray="4 4"/>
+<path marker-end="url(#a)" d="M112 346V399"/><path marker-end="url(#a)" d="M202 428H246"/><path marker-end="url(#a)" d="M427 428H471"/>
+<path marker-end="url(#a)" d="M562 456V538H696"/><path marker-end="url(#a)" d="M787 566V619"/><path marker-end="url(#a)" d="M697 648H653"/><path marker-end="url(#a)" d="M787 676V729"/><path marker-end="url(#a)" d="M697 758H653"/>
+<path marker-end="url(#a)" d="M562 786V868H428"/><path marker-end="url(#a)" d="M247 868H203"/>
+</g>
+<g fill="#5a6472" font-size="13"><text x="70" y="157">회원이</text><text x="172" y="268">다시 투표</text><text x="572" y="268">13 · 14 · 15시</text><text x="122" y="378">투표가 끝나면</text><text x="572" y="508">매칭이 필요한 날짜</text><text x="797" y="598">매칭이 잡히면</text><text x="797" y="708">입력을 마치면</text><text x="572" y="830">발송 요청</text></g>
+<path d="M22 925H877" stroke="#e5e8eb"/><rect x="22" y="945" width="18" height="18" rx="4" fill="#f3e828" stroke="#191f28"/><text x="50" y="959" fill="#5a6472" font-size="13">회원과 관리자가 하는 일과 단체방이 받는 결과</text>
+</svg></div>
+<figcaption>투표는 단체방 버튼으로 받고 미투표자 알림은 15시까지 세 번 보낸다. ‘투표완료’가 매칭을 만들고 ‘매칭완료’가 메시지를 보낸다.</figcaption>
+</figure>
+
+<section><h2>지금과 달라지는 점</h2><div class="scroll"><table>
+<thead><tr><th></th><th>지금</th><th>바뀐 뒤</th></tr></thead><tbody>
+<tr><th scope="row">투표</th><td>웹에서 요일마다 참석·늦참·불참</td><td>단체방 봇 메시지에서 화·수·목·불참 버튼</td></tr>
+<tr><th scope="row">미투표자 알림</td><td>없음</td><td>월요일 13 · 14 · 15시에 투표하지 않은 회원 멘션</td></tr>
+<tr><th scope="row">매칭 생성</th><td>매주 월요일 11시에 자동</td><td>‘투표완료 화’를 입력한 때</td></tr>
+<tr><th scope="row">매칭 완료</th><td>매칭 정보를 저장하면 확정</td><td>저장한 뒤 ‘매칭완료’를 눌러 확정</td></tr>
+</tbody></table></div></section>
+
+<section><h2>구현 전에 정할 것</h2><ol>
+<li><strong>회원 연결</strong>: 봇은 메시지를 보낸 사람의 봇 전용 키만 받는다. 이 키를 웹 회원과 한 번 연결해야 누가 투표했는지 저장하고 투표하지 않은 회원을 멘션할 수 있다. 버튼을 한 번도 누르지 않은 회원은 키가 없어 멘션할 수 없다.</li>
+<li><strong>투표 방식</strong>: 화·수·목을 여러 개 고를 수 있는지, 불참을 누르면 다른 요일이 지워지는지, 늦참을 없앨지 정해야 한다. 지금 웹은 요일마다 참석·늦참·불참을 받는다.</li>
+<li><strong>버튼 동작</strong>: 버튼을 누르면 정해 둔 글자가 누른 사람 이름으로 단체방에 올라간다. 이 글자가 봇에 오는지와 단체방에 어떻게 보이는지는 아직 시험하지 않았다.</li>
+<li><strong>알림 예약</strong>: 11시 발송과 13 · 14 · 15시 알림을 어디서 예약할지 정해야 한다. Vercel 무료 플랜의 cron이 이 시각에 맞게 도는지 확인해야 한다.</li>
+<li><strong>매칭 실패</strong>: 매칭을 못 잡았을 때 취소하고 단체방에 알릴지 정해야 한다.</li>
+</ol></section>
+</main></body></html>
