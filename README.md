@@ -104,15 +104,18 @@ update public.members set is_admin = true where id = (
 
 ## 카카오톡 봇 연결
 
-월요일 투표 알림만 봇으로 보낸다. `/api/vote-open`이 이번 주 투표 중인 경기를 찾아 `src/lib/notify.ts`의 `sendToKakaoBot`으로 보낸다. 경기가 아직 없으면 3초 간격으로 세 번까지 다시 찾는다.
+봇으로 두 가지를 보낸다. 둘 다 `src/lib/notify.ts`의 `sendToKakaoBot`을 쓴다.
+
+- **투표 시작**: 월요일 cron이 `/api/vote-open`을 부르면 이번 주 투표 중인 경기를 찾아 보낸다. 경기가 아직 없으면 3초 간격으로 세 번까지 다시 찾는다.
+- **매칭 완료**: 관리자가 투표 중인 경기를 매칭 확정하면 응답을 돌려준 뒤 보낸다. 확정 뒤에 정보를 고칠 때는 보내지 않고, 확정을 취소했다가 다시 확정하면 다시 보낸다. 발송에 실패해도 확정은 그대로 두고 로그만 남긴다.
 
 1. [카카오 개발자 사이트](https://developers.kakao.com)의 앱 → 카카오톡 봇에서 봇을 만들고 인증 토큰을 `KAKAO_BOT_TOKEN`에 넣는다.
 2. 알림을 받을 채팅방에 봇을 초대한다.
 3. 방 키를 얻는다. 봇은 자기를 멘션한 메시지만 받으므로 그 방에서 `@봇이름`으로 한 줄 보내고, 게이트웨이(`wss://bot-gateway.kakao.com/gateway`)나 웹훅으로 받은 `MESSAGE_CREATE`의 `botGroupKey`(`bg2_`로 시작)를 `KAKAO_BOT_GROUP_KEY`에 넣는다. 카카오톡 앱의 채팅방 번호와는 다른 값이고 봇마다 다르다.
 
-보낸 기록은 남기지 않는다. 서버는 anon 키만 써서 `outbox`에 쓸 수 없으므로 `outbox`의 `vote_open`은 `pending`으로 남는다. cron이 두 번 실행되면 두 번 보낸다.
+보낸 기록은 남기지 않는다. 서버는 anon 키만 써서 `outbox`에 쓸 수 없으므로 `outbox`의 기록은 `pending`으로 남는다. cron이 두 번 실행되면 두 번 보낸다.
 
-매칭 완료, 경기 결과는 아직 봇으로 보내지 않는다. 붙일 위치는 `src/server/actions.ts`에 주석으로 남겨 두었다.
+경기 결과는 아직 봇으로 보내지 않는다. 붙일 위치는 `src/server/actions.ts`의 `finishMatch`에 주석으로 남겨 두었다.
 
 ## 백업
 

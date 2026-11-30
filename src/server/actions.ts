@@ -3,12 +3,15 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import type { Actual, Choice, MatchStatus } from '@/lib/match';
+import { messageFor, shareUrl } from '@/lib/messages';
+import { sendToKakaoBot } from '@/lib/notify';
 import { safeNext } from '@/lib/safe-next';
 import { userClient } from '@/lib/supabase/server';
 import { readMatchForm, readSettingsForm } from './forms';
 import { searchKakaoPlaces, type PlaceResult } from './places';
-import { getViewer } from './queries';
+import { getViewer, readMatch } from './queries';
 import { FALLBACK, toResult, type ActionResult } from './result';
 
 // 권한과 상태 검사는 DB 함수가 한다. 여기서는 입력을 정리해 호출만 한다.
@@ -97,10 +100,23 @@ export async function setCapacity(match: string, formData: FormData): Promise<Ac
 export async function saveMatchInfo(match: string, formData: FormData): Promise<ActionResult> {
   const form = readMatchForm(formData);
   if (!form.ok) return form;
+  // 같은 함수로 확정 뒤의 정보 수정도 하므로, 저장 전에 투표 중이었을 때만 매칭 완료를 알린다.
+  const wasVoting = (await readMatch(match))?.status === 'voting';
   const result = await callRpc('save_match_info', { p_match: match, ...form.value });
-  // 카카오톡 봇 연동 위치. 사내용 봇을 연결할 때 outbox의 pending 기록(match_confirmed)을 확인하고 켠다.
-  // if (result.ok) await sendToKakaoBot(messageFor('match_confirmed', updatedMatch, [], url));
+  if (result.ok && wasVoting) after(() => alertConfirmed(match));
   return result;
+}
+
+/** 응답을 돌려준 뒤 카카오톡 봇으로 매칭 완료를 보낸다. 실패해도 확정은 되돌리지 않고 로그만 남긴다. */
+async function alertConfirmed(id: string): Promise<void> {
+  try {
+    const match = await readMatch(id);
+    if (match?.status !== 'confirmed') return;
+    const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+    await sendToKakaoBot(messageFor('match_confirmed', match, [], shareUrl(origin, match)));
+  } catch (error) {
+    console.error('match_confirmed alert failed', error instanceof Error ? error.message : error);
+  }
 }
 
 export async function startMatch(match: string) {

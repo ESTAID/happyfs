@@ -68,11 +68,14 @@ const toMatch = (r: PublicMatchRow): PublicMatch => ({
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export const getMatch = cache(async (id: string): Promise<PublicMatch | null> => {
+/** 캐시하지 않고 읽는다. 저장한 뒤 바뀐 값을 다시 읽을 때 쓴다. */
+export async function readMatch(id: string): Promise<PublicMatch | null> {
   if (!UUID.test(id)) return null;
   const [row] = rows<PublicMatchRow>(await publicClient().from('public_matches').select('*').eq('id', id));
   return row ? toMatch(row) : null;
-});
+}
+
+export const getMatch = cache(readMatch);
 
 /** 그 주에 투표 중인 경기. 없으면 null이다. */
 export async function findVotingMatch(weekStart: string): Promise<PublicMatch | null> {
